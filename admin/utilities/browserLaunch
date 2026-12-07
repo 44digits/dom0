@@ -1,0 +1,20 @@
+#!/bin/bash
+
+declare _RESPONSE=$(zenity \
+    --forms \
+    --title="Browser launch" \
+    --text="Browser launch" \
+    --add-combo="Type:" --combo-values="search|url" \
+    --add-entry="")
+
+[ $? -ne 0 ] && exit 1
+
+declare _BROWSERTYPE=$(echo "$_RESPONSE" | cut -d'|' -f1)
+declare _TEXT=$(echo "$_RESPONSE" | cut -d'|' -f2)
+
+if [ "$_BROWSERTYPE" = "search" ]; then
+    exec firefox --search "$_TEXT"
+else
+    exec firefox "$_TEXT"
+fi
+

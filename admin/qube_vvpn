@@ -1,0 +1,6 @@
+#!/bin/bash
+
+qvm-run sys-vpn-ro "xfce4-terminal" &
+qvm-run vvpn  "firefox" &
+qubes-vm-settings vvpn &
+

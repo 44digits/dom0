@@ -1,0 +1,3 @@
+qubes.ConnectTCP  *  @anyvm  printer  allow  target=printer
+qubes.ConnectTCP  *  @anyvm  back2  allow  target=back2
+

@@ -1,0 +1,7 @@
+#!/bin/bash
+
+declare _debpackage=$1
+
+dpkg -i "$_debpackage"
+apt-get install -yf
+

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=loginSearch
+Comment=Search logs or files using Zenity and Grep
+Exec=/usr/local/bin/loginSearch
+Icon=system-search
+Terminal=false
+Categories=Utility;System;
+StartupNotify=true
