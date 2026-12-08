@@ -94,9 +94,19 @@ backup_setup() {
     trace "$@"
     notify "-- ${BACKUP_VM}: running setup-backup"
     qvm-run "${QVM_RUN_OPTS[@]}" -u root "$BACKUP_VM" "/home/user/bin/setup-backup"
-    # Returns once the mount is up (directory listings are loaded per qube later).
+    # mount-backup returns once the mount is up (directory listings are loaded
+    # per qube later). Its output goes to a file, not to qvm-run's pipe: rclone
+    # leaves background processes behind, and qvm-run -p would wait for any of
+    # them still holding the pipe. The file is printed once the script exits.
     notify "-- ${BACKUP_VM}: mounting ${BACKUP_MOUNT}"
-    qvm-run "${QVM_RUN_OPTS[@]}" -u user "$BACKUP_VM" '/home/user/bin/mount-backup'
+    qvm-run "${QVM_RUN_OPTS[@]}" -u user "$BACKUP_VM" 'bash -s' <<EOF
+        OUT=\$(mktemp /tmp/mount-backup.XXXXXX)
+        /home/user/bin/mount-backup </dev/null >"\$OUT" 2>&1
+        RC=\$?
+        cat "\$OUT" >&2
+        rm -f "\$OUT"
+        exit \$RC
+EOF
     notify "-- ${BACKUP_VM}: waiting for ${BACKUP_DEST} to be writable"
 
     for ((ATTEMPT = 0; ATTEMPT < 30; ATTEMPT++)); do
