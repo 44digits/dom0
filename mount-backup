@@ -1,47 +1,60 @@
 #!/usr/bin/env bash
-# Mount Backblaze B2 (rclone remote BB01:) with a full VFS cache,
-# then warm the directory cache so find/rsync don't hit B2 per directory.
+# Mount Backblaze B2 (rclone remote BB01:) with a VFS write cache,
+# then load the directory tree into the cache so rsync doesn't hit B2 per directory.
+#
+# Runs in back2 as /home/user/bin/mount-backup. Returns once the mount is up
+# and the directory cache is loaded.
 set -euo pipefail
 
 src="BB01:"
 mnt="$HOME/mount/backblaze"
-cache_dir="$HOME/.cache/rclone"          # must be on a disk with room for the 6G cache
+cache_dir="$HOME/.cache/rclone"          # needs room for the cache plus the largest changed qube
 log="$HOME/.local/state/rclone-bb01.log"
+rc_user="backup"
+rc_pass_file="$HOME/.config/rclone/rc.pass"   # read by qube_backup for "rclone rc" calls
 
-mkdir -p "$mnt" "$cache_dir" "$(dirname "$log")"
+mkdir -p "$mnt" "$cache_dir" "$(dirname "$log")" "$(dirname "$rc_pass_file")"
 
 if mountpoint -q "$mnt"; then
     echo "$mnt is already mounted" >&2
     exit 0
 fi
 
+# New random password for the rc server on every mount. Passed through the
+# environment so it doesn't show up in the process list.
+(umask 077 && head -c 24 /dev/urandom | base64 > "$rc_pass_file")
+export RCLONE_RC_USER="$rc_user"
+RCLONE_RC_PASS="$(cat "$rc_pass_file")"
+export RCLONE_RC_PASS
+
 rclone mount "$src" "$mnt" \
     --daemon \
     --cache-dir "$cache_dir" \
-    --vfs-cache-mode full \
+    --vfs-cache-mode writes \
     --vfs-cache-max-size 6G \
-    --vfs-cache-min-free-space 2G \
+    --vfs-cache-min-free-space 1G \
     --vfs-cache-max-age 24h \
     --vfs-cache-poll-interval 1m \
-    --vfs-write-back 2m \
+    --vfs-write-back 10s \
     --vfs-fast-fingerprint \
     --dir-cache-time 72h \
     --attr-timeout 30s \
     --buffer-size 16M \
-    --transfers 4 \
+    --transfers 8 \
     --b2-chunk-size 64M \
     --b2-upload-concurrency 2 \
-    --tpslimit 12 \
-    --tpslimit-burst 24 \
+    --tpslimit 50 \
+    --tpslimit-burst 100 \
     --fast-list \
-    --metadata \
     --rc \
     --rc-addr 127.0.0.1:5572 \
-    --rc-no-auth \
     --log-file "$log" \
-    --log-level INFO
+    --log-level NOTICE
+
+unset RCLONE_RC_USER RCLONE_RC_PASS
 
 # --daemon waits until the mount is up, so the rc server is ready here.
-# Load the whole directory tree into the cache in the background.
-rclone rc vfs/refresh recursive=true _async=true >/dev/null
-
+# Load the whole directory tree into the cache before returning, so the
+# backup's rsync listings are served from the cache.
+rclone rc --user "$rc_user" --pass "$(cat "$rc_pass_file")" \
+    vfs/refresh recursive=true >/dev/null

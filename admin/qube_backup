@@ -20,6 +20,11 @@ declare TUNNEL_PIDFILE="/tmp/qube_backup_tunnel.pid"
 declare SSH_OPTS="-p 2222 -T -x -c aes128-gcm@openssh.com -o Compression=no -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR"
 declare LOG_FILE="/tmp/qube_backup-$(date +%Y%m%d-%H%M%S).log"
 declare DRY_RUN=""
+# "rclone rc" with the password mount-backup writes in back2 (expanded in back2).
+declare RCLONE_RC='rclone rc --user backup --pass "$(cat "$HOME/.config/rclone/rc.pass")"'
+declare RCLONE_LOG="/home/user/.local/state/rclone-bb01.log"
+declare UPLOAD_TIMEOUT=$((6 * 3600))    # max wait for one qube's uploads
+declare UPLOAD_ERROR_TIMEOUT=300        # give up when only failing uploads are left this long
 #    duke
 #    email
 #    epub
@@ -75,7 +80,8 @@ backup_setup() {
 
     notify "---- backup setup()"
     qvm-run "${QVM_RUN_OPTS[@]}" -u root "$BACKUP_VM" "/home/user/bin/setup-backup"
-    qvm-run "${QVM_RUN_OPTS[@]}" -u user "$BACKUP_VM" '/home/user/bin/mount-backup' &
+    # Returns once the mount is up and the directory cache is loaded.
+    qvm-run "${QVM_RUN_OPTS[@]}" -u user "$BACKUP_VM" '/home/user/bin/mount-backup'
 
     for ((attempt = 0; attempt < 30; attempt++)); do
         if qvm-run -p -u user "$BACKUP_VM" \
@@ -97,18 +103,30 @@ json_int() {
     grep -o "\"$2\": *[0-9]*" <<<"$1" | grep -o '[0-9]*$' | head -n 1 || true
 }
 
-# Wait until rclone has uploaded everything in its VFS write cache.
+# Wait until rclone has uploaded everything in its VFS write cache to B2.
+# Fails after UPLOAD_TIMEOUT, or when only failing uploads have been left
+# for UPLOAD_ERROR_TIMEOUT (rclone retries those forever).
 backup_wait() {
+    local label="${1:-backup}"
     local output
     local in_progress
     local queued
+    local errored
+    local cache_mb
     local failures=0
     local polls=0
+    local start=$SECONDS
+    local stuck_since=""
 
-    notify "...waiting for rclone uploads to finish"
+    notify "-- ${label}: waiting for uploads to Backblaze to finish"
 
     while true; do
-        if ! output=$(qvm-run -p -u user "$BACKUP_VM" "rclone rc vfs/stats" 2>/dev/null); then
+        if ((SECONDS - start > UPLOAD_TIMEOUT)); then
+            notify "ERROR: ${label}: uploads not finished after $((UPLOAD_TIMEOUT / 60)) minutes"
+            return 1
+        fi
+
+        if ! output=$(qvm-run -p -u user "$BACKUP_VM" "${RCLONE_RC} vfs/stats" 2>/dev/null); then
             failures=$((failures + 1))
             if ((failures >= 10)); then
                 notify "ERROR: cannot query rclone upload status (rclone rc vfs/stats failed ${failures} times)"
@@ -121,6 +139,10 @@ backup_wait() {
 
         in_progress=$(json_int "$output" uploadsInProgress)
         queued=$(json_int "$output" uploadsQueued)
+        errored=$(json_int "$output" erroredFiles)
+        errored=${errored:-0}
+        cache_mb=$(json_int "$output" bytesUsed)
+        cache_mb=$(( ${cache_mb:-0} / 1048576 ))
 
         if [[ -z "$in_progress" || -z "$queued" ]]; then
             notify "ERROR: rclone vfs/stats has no upload counters; is the mount using --vfs-cache-mode writes?"
@@ -128,12 +150,24 @@ backup_wait() {
         fi
 
         if ((in_progress == 0 && queued == 0)); then
-            notify "...all uploads finished"
+            notify "-- ${label}: all uploads finished in $((SECONDS - start))s (cache ${cache_mb} MB)"
             return 0
         fi
 
+        # Nothing uploading but failed files still queued: rclone is backing
+        # off between retries. Give up if that lasts too long.
+        if ((errored > 0 && in_progress == 0)); then
+            stuck_since=${stuck_since:-$SECONDS}
+            if ((SECONDS - stuck_since >= UPLOAD_ERROR_TIMEOUT)); then
+                notify "ERROR: ${label}: ${errored} file(s) keep failing to upload; see ${RCLONE_LOG} in ${BACKUP_VM}"
+                return 1
+            fi
+        else
+            stuck_since=""
+        fi
+
         if ((polls % 10 == 0)); then
-            notify "...uploads: ${in_progress} in progress, ${queued} queued"
+            notify "...uploads: ${in_progress} in progress, ${queued} queued, ${errored} failing, cache ${cache_mb} MB"
         fi
         polls=$((polls + 1))
         sleep 3
@@ -330,6 +364,8 @@ main() {
     local run_start=$SECONDS
     local -a results=()
     local -a failed=()
+    local -a skipped=()
+    local upload_failed=0
 
     exec > >(tee -a "$LOG_FILE") 2>&1
 
@@ -349,14 +385,28 @@ main() {
             failed+=("$vm")
         fi
 
-        notify "-- ${vm}: finished backup in $((SECONDS - vm_start))s"
+        notify "-- ${vm}: finished rsync in $((SECONDS - vm_start))s"
+
+        # Upload this qube's files before starting the next one, so the
+        # cache in back2 only ever holds one qube's changes.
+        if ! backup_wait "$vm"; then
+            results[-1]="${vm}: FAILED, uploads not confirmed ($((SECONDS - vm_start))s)"
+            [[ " ${failed[*]} " == *" ${vm} "* ]] || failed+=("$vm")
+            upload_failed=1
+            break
+        fi
+        results[-1]="${results[-1]%(*}($((SECONDS - vm_start))s incl. upload)"
     done
 
-    if backup_wait; then
-        backup_shutdown
+    if ((upload_failed)); then
+        notify "ERROR: stopped after ${vm}; leaving ${BACKUP_VM}'s mount running so queued uploads are not lost"
+        skipped=("${BACKUP_VMS[@]:${#results[@]}}")
+        if [[ ${#skipped[@]} -gt 0 ]]; then
+            results+=("skipped: ${skipped[*]}")
+            failed+=("${skipped[@]}")
+        fi
     else
-        notify "ERROR: could not confirm uploads finished; leaving ${BACKUP_VM}'s mount running"
-        failed+=("(uploads)")
+        backup_shutdown
     fi
 
     notify "==== Summary ($((SECONDS - run_start))s total, log: ${LOG_FILE})"
