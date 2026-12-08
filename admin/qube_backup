@@ -82,19 +82,28 @@ notify() {
     printf '[%s] %s\n' "$(date +%H:%M:%S)" "$*" >&2
 }
 
+# Log entry to the calling function with its arguments: "---- name(args)".
+# Call as: trace "$@"
+trace() {
+    notify "---- ${FUNCNAME[1]}($*)"
+}
+
 backup_setup() {
     local ATTEMPT
 
-    notify "---- backup setup()"
+    trace "$@"
+    notify "-- ${BACKUP_VM}: running setup-backup"
     qvm-run "${QVM_RUN_OPTS[@]}" -u root "$BACKUP_VM" "/home/user/bin/setup-backup"
     # Returns once the mount is up (directory listings are loaded per qube later).
+    notify "-- ${BACKUP_VM}: mounting ${BACKUP_MOUNT}"
     qvm-run "${QVM_RUN_OPTS[@]}" -u user "$BACKUP_VM" '/home/user/bin/mount-backup'
+    notify "-- ${BACKUP_VM}: waiting for ${BACKUP_DEST} to be writable"
 
     for ((ATTEMPT = 0; ATTEMPT < 30; ATTEMPT++)); do
         if qvm-run -p -u user "$BACKUP_VM" \
             "mountpoint -q '${BACKUP_MOUNT}' && test -d '${BACKUP_DEST}' && test -w '${BACKUP_DEST}'"
         then
-            notify "---- backup mount ready"
+            notify "-- ${BACKUP_VM}: backup mount ready"
             return
         fi
 
@@ -116,6 +125,7 @@ json_int() {
 # it warns and goes on, and rsync then lists the folders itself (slower).
 backup_refresh() {
     local -r VM="${1:?usage: backup_refresh <vm>}"
+    trace "$@"
     local -r START=$SECONDS
     local OUTPUT
     local JOB_ID
@@ -169,6 +179,7 @@ backup_refresh() {
 # for UPLOAD_ERROR_TIMEOUT (rclone retries those forever).
 backup_wait() {
     local -r LABEL="${1:-backup}"
+    trace "$@"
     local -r START=$SECONDS
     local OUTPUT
     local IN_PROGRESS
@@ -237,7 +248,10 @@ backup_wait() {
 
 # Unmount first so rclone can exit cleanly; kill it only if it hangs.
 backup_shutdown() {
-    qvm-run "${QVM_RUN_OPTS[@]}" -u user "$BACKUP_VM" 'bash -s' <<EOF
+    local RC=0
+
+    trace "$@"
+    qvm-run "${QVM_RUN_OPTS[@]}" -u user "$BACKUP_VM" 'bash -s' <<EOF || RC=$?
         if mountpoint -q '${BACKUP_MOUNT}'; then
             fusermount3 -u '${BACKUP_MOUNT}' || echo "warning: unmount of ${BACKUP_MOUNT} failed" >&2
         fi
@@ -249,6 +263,12 @@ backup_shutdown() {
         killall rclone 2>/dev/null || true
         exit 0
 EOF
+    if ((RC == 0)); then
+        notify "-- ${BACKUP_VM}: backup mount stopped"
+    else
+        notify "ERROR: ${BACKUP_VM}: stopping the backup mount failed (exit ${RC})"
+    fi
+    return "$RC"
 }
 
 # Start a tunnel from <vm>:2222 to the backup VM's ssh port, and wait until
@@ -256,8 +276,10 @@ EOF
 # kill it (and its socat child) by process group.
 tunnel_start() {
     local -r VM="${1:?usage: tunnel_start <vm>}"
+    local RC=0
 
-    qvm-run "${QVM_RUN_OPTS[@]}" -u user "$VM" 'bash -s' <<EOF
+    trace "$@"
+    qvm-run "${QVM_RUN_OPTS[@]}" -u user "$VM" 'bash -s' <<EOF || RC=$?
         PIDFILE='${TUNNEL_PIDFILE}'
         if [ -f "\$PIDFILE" ]; then
             kill -- "-\$(cat "\$PIDFILE")" 2>/dev/null
@@ -274,12 +296,18 @@ tunnel_start() {
         echo "ssh to ${BACKUP_VM} through port 2222 did not work within 20 seconds" >&2
         exit 1
 EOF
+    if ((RC == 0)); then
+        notify "-- ${VM}: ssh tunnel to ${BACKUP_VM} ready"
+    fi
+    return "$RC"
 }
 
 tunnel_stop() {
     local -r VM="${1:?usage: tunnel_stop <vm>}"
+    local RC=0
 
-    qvm-run "${QVM_RUN_OPTS[@]}" -u user "$VM" 'bash -s' <<EOF
+    trace "$@"
+    qvm-run "${QVM_RUN_OPTS[@]}" -u user "$VM" 'bash -s' <<EOF || RC=$?
         PIDFILE='${TUNNEL_PIDFILE}'
         if [ -f "\$PIDFILE" ]; then
             kill -- "-\$(cat "\$PIDFILE")" 2>/dev/null
@@ -287,15 +315,25 @@ tunnel_stop() {
         fi
         exit 0
 EOF
+    if ((RC == 0)); then
+        notify "-- ${VM}: ssh tunnel stopped"
+    fi
+    return "$RC"
 }
 
 vm_createkey() {
     local -r VM="${1:?usage: vm_createkey <vm>}"
 
+    trace "$@"
+    notify "-- ${VM}: stopping any old tunnel on port 2222"
     qvm-run "${QVM_RUN_OPTS[@]}" "$VM" "pkill -f \"socat.*2222\" || true"
+    notify "-- ${VM}: starting tunnel to ${BACKUP_VM}:22 on port 2222"
     qvm-run "${QVM_RUN_OPTS[@]}" "$VM" "qvm-connect-tcp 2222:${BACKUP_VM}:22" &
+    notify "-- ${VM}: creating ssh key"
     qvm-run "${QVM_RUN_OPTS[@]}" "$VM" "ssh-keygen -t ed25519"
+    notify "-- ${VM}: copying ssh key to ${BACKUP_VM}"
     qvm-run "${QVM_RUN_OPTS[@]}" "$VM" "ssh-copy-id -o StrictHostKeyChecking=no -p 2222 user@localhost"
+    notify "-- ${VM}: ssh key installed in ${BACKUP_VM}"
 }
 
 # Save the qube's dom0-side settings to ${CONFIG_DEST}/<vm>/ on the backup.
@@ -305,6 +343,7 @@ save_vm_config() {
     local DIR
     local RC=0
 
+    trace "$@"
     DIR="$(mktemp -d "/tmp/qube_backup-config.XXXXXX")" || return 1
 
     qvm-prefs "$VM" > "${DIR}/prefs.txt" || RC=1
@@ -319,6 +358,8 @@ save_vm_config() {
         "mkdir -p '${CONFIG_DEST}/${VM}' && tar -C '${CONFIG_DEST}/${VM}' -xf -"
     then
         RC=1
+    elif ((RC == 0)); then
+        notify "-- ${VM}: saved qube settings to ${CONFIG_DEST}/${VM}/"
     fi
 
     rm -rf -- "$DIR"
@@ -328,6 +369,7 @@ save_vm_config() {
 # Print the rsync script that runs inside <vm>. It is piped to "bash -s".
 backup_script() {
     local -r VM="${1:?usage: backup_script <vm>}"
+    trace "$@"
 
     cat <<EOF
         rsync \
@@ -370,6 +412,7 @@ backup_vm() {
     local RC=0
     local RSYNC_RC
 
+    trace "$@"
     if ! qvm-check --quiet "$VM" 2>/dev/null; then
         notify "ERROR: ${VM}: qube does not exist"
         return 1
@@ -392,6 +435,7 @@ backup_vm() {
     backup_refresh "$VM"
 
     if tunnel_start "$VM"; then
+        notify "-- ${VM}: running rsync to ${BACKUP_VM}${DRY_RUN:+ (dry run)}"
         if backup_script "$VM" | qvm-run "${QVM_RUN_OPTS[@]}" -u user "$VM" 'bash -s'; then
             RSYNC_RC=0
         else
@@ -433,6 +477,7 @@ main() {
     exec > >(tee -a "$LOG_FILE") 2>&1
 
     notify "Starting... log: ${LOG_FILE}${DRY_RUN:+ (dry run)}"
+    trace "$@"
     backup_shutdown
     backup_setup
     notify "Qube Backup starting: ${BACKUP_VMS[*]}"
