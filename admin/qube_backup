@@ -14,7 +14,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/qubes_functions"
 declare -ra QVM_RUN_OPTS=(-p --color-stderr=37)
 declare -r BACKUP_VM="back2"
 declare -r BACKUP_MOUNT="/home/user/mount/backblaze"
-declare -r BACKUP_DEST="${BACKUP_MOUNT}/angoor-backup/bak/qubes"
+declare -r BACKUP_SUBDIR="angoor-backup/bak/qubes"  # relative to the B2 remote
+declare -r BACKUP_DEST="${BACKUP_MOUNT}/${BACKUP_SUBDIR}"
 declare -r CONFIG_DEST="${BACKUP_DEST}/_qube-config"
 declare -r TUNNEL_PIDFILE="/tmp/qube_backup_tunnel.pid"
 declare -r SSH_OPTS="-p 2222 -T -x -c aes128-gcm@openssh.com -o Compression=no -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR"
@@ -23,6 +24,7 @@ declare -r RCLONE_RC="rclone rc"
 declare -r RCLONE_LOG="/tmp/rclone-bb01.log"     # written by mount-backup in back2
 declare -r UPLOAD_TIMEOUT=$((6 * 3600))           # max wait for one qube's uploads
 declare -r UPLOAD_ERROR_TIMEOUT=300               # give up when only failing uploads are left this long
+declare -r REFRESH_TIMEOUT=$((30 * 60))           # max wait for one qube's directory listing
 #    duke
 #    email
 #    epub
@@ -85,7 +87,7 @@ backup_setup() {
 
     notify "---- backup setup()"
     qvm-run "${QVM_RUN_OPTS[@]}" -u root "$BACKUP_VM" "/home/user/bin/setup-backup"
-    # Returns once the mount is up and the directory cache is loaded.
+    # Returns once the mount is up (directory listings are loaded per qube later).
     qvm-run "${QVM_RUN_OPTS[@]}" -u user "$BACKUP_VM" '/home/user/bin/mount-backup'
 
     for ((ATTEMPT = 0; ATTEMPT < 30; ATTEMPT++)); do
@@ -106,6 +108,60 @@ backup_setup() {
 # Print the first integer value of "key" in rclone's JSON output, or nothing.
 json_int() {
     grep -o "\"$2\": *[0-9]*" <<<"$1" | grep -o '[0-9]*$' | head -n 1 || true
+}
+
+# Load <vm>'s backup folder listing into rclone's directory cache, so rsync
+# does not make B2 calls one directory at a time. Runs as an rclone job and
+# reports progress. Never fails the backup: on error or after REFRESH_TIMEOUT
+# it warns and goes on, and rsync then lists the folders itself (slower).
+backup_refresh() {
+    local -r VM="${1:?usage: backup_refresh <vm>}"
+    local -r START=$SECONDS
+    local OUTPUT
+    local JOB_ID
+    local LISTED
+    local POLLS=0
+
+    if ! qvm-run -p -u user "$BACKUP_VM" "test -d '${BACKUP_DEST}/${VM}'"; then
+        notify "-- ${VM}: no previous backup, skipping directory cache load"
+        return 0
+    fi
+
+    notify "-- ${VM}: loading directory listing of the previous backup"
+    OUTPUT=$(qvm-run -p -u user "$BACKUP_VM" \
+        "${RCLONE_RC} vfs/refresh dir='${BACKUP_SUBDIR}/${VM}' recursive=true _async=true" 2>&1) || true
+    JOB_ID=$(json_int "$OUTPUT" jobid)
+    if [[ -z "$JOB_ID" ]]; then
+        notify "WARNING: ${VM}: could not start directory cache load: ${OUTPUT}"
+        return 0
+    fi
+
+    while true; do
+        sleep 3
+        OUTPUT=$(qvm-run -p -u user "$BACKUP_VM" "${RCLONE_RC} job/status jobid=${JOB_ID}" 2>&1) || true
+
+        if grep -q '"finished": *true' <<<"$OUTPUT"; then
+            if grep -q '"success": *true' <<<"$OUTPUT"; then
+                notify "-- ${VM}: directory listing loaded in $((SECONDS - START))s"
+            else
+                notify "WARNING: ${VM}: directory cache load failed; rsync will list folders itself"
+                grep '"error"' <<<"$OUTPUT" >&2 || true
+            fi
+            return 0
+        fi
+
+        if ((SECONDS - START > REFRESH_TIMEOUT)); then
+            notify "WARNING: ${VM}: directory cache load not done after $((REFRESH_TIMEOUT / 60)) minutes; stopping it and going on"
+            qvm-run -p -u user "$BACKUP_VM" "${RCLONE_RC} job/stop jobid=${JOB_ID}" >/dev/null 2>&1 || true
+            return 0
+        fi
+
+        POLLS=$((POLLS + 1))
+        if ((POLLS % 10 == 0)); then
+            LISTED=$(json_int "$(qvm-run -p -u user "$BACKUP_VM" "${RCLONE_RC} core/stats" 2>/dev/null || true)" listed)
+            notify "...still loading directory listing ($((SECONDS - START))s, ${LISTED:-?} entries listed by rclone so far)"
+        fi
+    done
 }
 
 # Wait until rclone has uploaded everything in its VFS write cache to B2.
@@ -332,6 +388,8 @@ backup_vm() {
         notify "ERROR: ${VM}: could not save qube settings"
         RC=1
     fi
+
+    backup_refresh "$VM"
 
     if tunnel_start "$VM"; then
         if backup_script "$VM" | qvm-run "${QVM_RUN_OPTS[@]}" -u user "$VM" 'bash -s'; then

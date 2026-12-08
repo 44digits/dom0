@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Mount Backblaze B2 (rclone remote BB01:) with a VFS write cache,
-# then load the directory tree into the cache so rsync doesn't hit B2 per directory.
+# Mount Backblaze B2 (rclone remote BB01:) with a VFS write cache.
 #
-# Runs in back2 as /home/user/bin/mount-backup. Returns once the mount is up
-# and the directory cache is loaded.
+# Runs in back2 as /home/user/bin/mount-backup. Returns once the mount is up.
+# qube_backup loads each qube's directory tree into the cache (vfs/refresh)
+# just before backing that qube up.
 set -euo pipefail
 
 declare -r SRC="BB01:"
@@ -36,14 +36,9 @@ rclone mount "$SRC" "$MNT" \
     --b2-upload-concurrency 2 \
     --tpslimit 50 \
     --tpslimit-burst 100 \
-    --fast-list \
     --rc \
     --rc-addr 127.0.0.1:5572 \
     --rc-no-auth \
     --log-file "$LOG" \
     --log-level NOTICE
 
-# --daemon waits until the mount is up, so the rc server is ready here.
-# Load the whole directory tree into the cache before returning, so the
-# backup's rsync listings are served from the cache.
-rclone rc vfs/refresh recursive=true >/dev/null
