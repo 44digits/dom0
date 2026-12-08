@@ -11,19 +11,18 @@ set -Eeuo pipefail
 
 source "$(dirname "${BASH_SOURCE[0]}")/qubes_functions"
 
-declare -a QVM_RUN_OPTS=(-p --color-stderr=37)
-declare BACKUP_VM="back2"
-declare BACKUP_MOUNT="/home/user/mount/backblaze"
-declare BACKUP_DEST="${BACKUP_MOUNT}/angoor-backup/bak/qubes"
-declare CONFIG_DEST="${BACKUP_DEST}/_qube-config"
-declare TUNNEL_PIDFILE="/tmp/qube_backup_tunnel.pid"
-declare SSH_OPTS="-p 2222 -T -x -c aes128-gcm@openssh.com -o Compression=no -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR"
-declare LOG_FILE="/tmp/qube_backup-$(date +%Y%m%d-%H%M%S).log"
-declare DRY_RUN=""
-declare RCLONE_RC="rclone rc"
-declare RCLONE_LOG="/tmp/rclone-bb01.log"     # written by mount-backup in back2
-declare UPLOAD_TIMEOUT=$((6 * 3600))    # max wait for one qube's uploads
-declare UPLOAD_ERROR_TIMEOUT=300        # give up when only failing uploads are left this long
+declare -ra QVM_RUN_OPTS=(-p --color-stderr=37)
+declare -r BACKUP_VM="back2"
+declare -r BACKUP_MOUNT="/home/user/mount/backblaze"
+declare -r BACKUP_DEST="${BACKUP_MOUNT}/angoor-backup/bak/qubes"
+declare -r CONFIG_DEST="${BACKUP_DEST}/_qube-config"
+declare -r TUNNEL_PIDFILE="/tmp/qube_backup_tunnel.pid"
+declare -r SSH_OPTS="-p 2222 -T -x -c aes128-gcm@openssh.com -o Compression=no -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR"
+declare -r LOG_FILE="/tmp/qube_backup-$(date +%Y%m%d-%H%M%S).log"
+declare -r RCLONE_RC="rclone rc"
+declare -r RCLONE_LOG="/tmp/rclone-bb01.log"     # written by mount-backup in back2
+declare -r UPLOAD_TIMEOUT=$((6 * 3600))           # max wait for one qube's uploads
+declare -r UPLOAD_ERROR_TIMEOUT=300               # give up when only failing uploads are left this long
 #    duke
 #    email
 #    epub
@@ -34,7 +33,7 @@ declare UPLOAD_ERROR_TIMEOUT=300        # give up when only failing uploads are 
 #    slack
 #    study
 #    work
-declare -a DEFAULT_BACKUP_VMS=(
+declare -ra DEFAULT_BACKUP_VMS=(
 dev
 duke
 email
@@ -47,11 +46,14 @@ slack
 study
 work
 )
-declare -a BACKUP_VMS=()
+
+# Parse arguments into temporaries, then freeze them as readonly below.
+declare ARG_DRY_RUN=""
+declare -a ARG_VMS=()
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        -n|--dry-run) DRY_RUN="--dry-run" ;;
+        -n|--dry-run) ARG_DRY_RUN="--dry-run" ;;
         -h|--help)
             printf 'Usage: %s [--dry-run|-n] [vm ...]\n' "$(basename "$0")"
             exit 0
@@ -60,14 +62,18 @@ while [[ $# -gt 0 ]]; do
             printf 'Unknown option: %s\n' "$1" >&2
             exit 2
             ;;
-        *) BACKUP_VMS+=("$1") ;;
+        *) ARG_VMS+=("$1") ;;
     esac
     shift
 done
 
-if [[ ${#BACKUP_VMS[@]} -eq 0 ]]; then
-    BACKUP_VMS=("${DEFAULT_BACKUP_VMS[@]}")
+if [[ ${#ARG_VMS[@]} -eq 0 ]]; then
+    ARG_VMS=("${DEFAULT_BACKUP_VMS[@]}")
 fi
+
+declare -r DRY_RUN="$ARG_DRY_RUN"
+declare -ra BACKUP_VMS=("${ARG_VMS[@]}")
+unset ARG_DRY_RUN ARG_VMS
 
 # Overrides notify() from qubes_functions: timestamped, to stderr.
 notify() {
@@ -75,14 +81,14 @@ notify() {
 }
 
 backup_setup() {
-    local attempt
+    local ATTEMPT
 
     notify "---- backup setup()"
     qvm-run "${QVM_RUN_OPTS[@]}" -u root "$BACKUP_VM" "/home/user/bin/setup-backup"
     # Returns once the mount is up and the directory cache is loaded.
     qvm-run "${QVM_RUN_OPTS[@]}" -u user "$BACKUP_VM" '/home/user/bin/mount-backup'
 
-    for ((attempt = 0; attempt < 30; attempt++)); do
+    for ((ATTEMPT = 0; ATTEMPT < 30; ATTEMPT++)); do
         if qvm-run -p -u user "$BACKUP_VM" \
             "mountpoint -q '${BACKUP_MOUNT}' && test -d '${BACKUP_DEST}' && test -w '${BACKUP_DEST}'"
         then
@@ -106,69 +112,69 @@ json_int() {
 # Fails after UPLOAD_TIMEOUT, or when only failing uploads have been left
 # for UPLOAD_ERROR_TIMEOUT (rclone retries those forever).
 backup_wait() {
-    local label="${1:-backup}"
-    local output
-    local in_progress
-    local queued
-    local errored
-    local cache_mb
-    local failures=0
-    local polls=0
-    local start=$SECONDS
-    local stuck_since=""
+    local -r LABEL="${1:-backup}"
+    local -r START=$SECONDS
+    local OUTPUT
+    local IN_PROGRESS
+    local QUEUED
+    local ERRORED
+    local CACHE_MB
+    local FAILURES=0
+    local POLLS=0
+    local STUCK_SINCE=""
 
-    notify "-- ${label}: waiting for uploads to Backblaze to finish"
+    notify "-- ${LABEL}: waiting for uploads to Backblaze to finish"
 
     while true; do
-        if ((SECONDS - start > UPLOAD_TIMEOUT)); then
-            notify "ERROR: ${label}: uploads not finished after $((UPLOAD_TIMEOUT / 60)) minutes"
+        if ((SECONDS - START > UPLOAD_TIMEOUT)); then
+            notify "ERROR: ${LABEL}: uploads not finished after $((UPLOAD_TIMEOUT / 60)) minutes"
             return 1
         fi
 
-        if ! output=$(qvm-run -p -u user "$BACKUP_VM" "${RCLONE_RC} vfs/stats" 2>/dev/null); then
-            failures=$((failures + 1))
-            if ((failures >= 10)); then
-                notify "ERROR: cannot query rclone upload status (rclone rc vfs/stats failed ${failures} times)"
+        if ! OUTPUT=$(qvm-run -p -u user "$BACKUP_VM" "${RCLONE_RC} vfs/stats" 2>/dev/null); then
+            FAILURES=$((FAILURES + 1))
+            if ((FAILURES >= 10)); then
+                notify "ERROR: cannot query rclone upload status (rclone rc vfs/stats failed ${FAILURES} times)"
                 return 1
             fi
             sleep 3
             continue
         fi
-        failures=0
+        FAILURES=0
 
-        in_progress=$(json_int "$output" uploadsInProgress)
-        queued=$(json_int "$output" uploadsQueued)
-        errored=$(json_int "$output" erroredFiles)
-        errored=${errored:-0}
-        cache_mb=$(json_int "$output" bytesUsed)
-        cache_mb=$(( ${cache_mb:-0} / 1048576 ))
+        IN_PROGRESS=$(json_int "$OUTPUT" uploadsInProgress)
+        QUEUED=$(json_int "$OUTPUT" uploadsQueued)
+        ERRORED=$(json_int "$OUTPUT" erroredFiles)
+        ERRORED=${ERRORED:-0}
+        CACHE_MB=$(json_int "$OUTPUT" bytesUsed)
+        CACHE_MB=$(( ${CACHE_MB:-0} / 1048576 ))
 
-        if [[ -z "$in_progress" || -z "$queued" ]]; then
+        if [[ -z "$IN_PROGRESS" || -z "$QUEUED" ]]; then
             notify "ERROR: rclone vfs/stats has no upload counters; is the mount using --vfs-cache-mode writes?"
             return 1
         fi
 
-        if ((in_progress == 0 && queued == 0)); then
-            notify "-- ${label}: all uploads finished in $((SECONDS - start))s (cache ${cache_mb} MB)"
+        if ((IN_PROGRESS == 0 && QUEUED == 0)); then
+            notify "-- ${LABEL}: all uploads finished in $((SECONDS - START))s (cache ${CACHE_MB} MB)"
             return 0
         fi
 
         # Nothing uploading but failed files still queued: rclone is backing
         # off between retries. Give up if that lasts too long.
-        if ((errored > 0 && in_progress == 0)); then
-            stuck_since=${stuck_since:-$SECONDS}
-            if ((SECONDS - stuck_since >= UPLOAD_ERROR_TIMEOUT)); then
-                notify "ERROR: ${label}: ${errored} file(s) keep failing to upload; see ${RCLONE_LOG} in ${BACKUP_VM}"
+        if ((ERRORED > 0 && IN_PROGRESS == 0)); then
+            STUCK_SINCE=${STUCK_SINCE:-$SECONDS}
+            if ((SECONDS - STUCK_SINCE >= UPLOAD_ERROR_TIMEOUT)); then
+                notify "ERROR: ${LABEL}: ${ERRORED} file(s) keep failing to upload; see ${RCLONE_LOG} in ${BACKUP_VM}"
                 return 1
             fi
         else
-            stuck_since=""
+            STUCK_SINCE=""
         fi
 
-        if ((polls % 10 == 0)); then
-            notify "...uploads: ${in_progress} in progress, ${queued} queued, ${errored} failing, cache ${cache_mb} MB"
+        if ((POLLS % 10 == 0)); then
+            notify "...uploads: ${IN_PROGRESS} in progress, ${QUEUED} queued, ${ERRORED} failing, cache ${CACHE_MB} MB"
         fi
-        polls=$((polls + 1))
+        POLLS=$((POLLS + 1))
         sleep 3
     done
 }
@@ -179,7 +185,7 @@ backup_shutdown() {
 if mountpoint -q '${BACKUP_MOUNT}'; then
     fusermount3 -u '${BACKUP_MOUNT}' || echo "warning: unmount of ${BACKUP_MOUNT} failed" >&2
 fi
-for i in \$(seq 1 30); do
+for I in \$(seq 1 30); do
     pgrep -x rclone >/dev/null || exit 0
     sleep 1
 done
@@ -193,17 +199,17 @@ EOF
 # ssh works through it. The tunnel runs in its own session so tunnel_stop can
 # kill it (and its socat child) by process group.
 tunnel_start() {
-    local vm="${1:?usage: tunnel_start <vm>}"
+    local -r VM="${1:?usage: tunnel_start <vm>}"
 
-    qvm-run "${QVM_RUN_OPTS[@]}" -u user "$vm" 'bash -s' <<EOF
-pidfile='${TUNNEL_PIDFILE}'
-if [ -f "\$pidfile" ]; then
-    kill -- "-\$(cat "\$pidfile")" 2>/dev/null
-    rm -f "\$pidfile"
+    qvm-run "${QVM_RUN_OPTS[@]}" -u user "$VM" 'bash -s' <<EOF
+PIDFILE='${TUNNEL_PIDFILE}'
+if [ -f "\$PIDFILE" ]; then
+    kill -- "-\$(cat "\$PIDFILE")" 2>/dev/null
+    rm -f "\$PIDFILE"
 fi
 setsid nohup qvm-connect-tcp 2222:${BACKUP_VM}:22 </dev/null >/dev/null 2>&1 &
-echo \$! > "\$pidfile"
-for i in \$(seq 1 40); do
+echo \$! > "\$PIDFILE"
+for I in \$(seq 1 40); do
     if ssh ${SSH_OPTS} -o BatchMode=yes -o ConnectTimeout=2 user@localhost true </dev/null 2>/dev/null; then
         exit 0
     fi
@@ -215,57 +221,57 @@ EOF
 }
 
 tunnel_stop() {
-    local vm="${1:?usage: tunnel_stop <vm>}"
+    local -r VM="${1:?usage: tunnel_stop <vm>}"
 
-    qvm-run "${QVM_RUN_OPTS[@]}" -u user "$vm" 'bash -s' <<EOF
-pidfile='${TUNNEL_PIDFILE}'
-if [ -f "\$pidfile" ]; then
-    kill -- "-\$(cat "\$pidfile")" 2>/dev/null
-    rm -f "\$pidfile"
+    qvm-run "${QVM_RUN_OPTS[@]}" -u user "$VM" 'bash -s' <<EOF
+PIDFILE='${TUNNEL_PIDFILE}'
+if [ -f "\$PIDFILE" ]; then
+    kill -- "-\$(cat "\$PIDFILE")" 2>/dev/null
+    rm -f "\$PIDFILE"
 fi
 exit 0
 EOF
 }
 
 vm_createkey() {
-    local vm="${1:?usage: vm_createkey <vm>}"
+    local -r VM="${1:?usage: vm_createkey <vm>}"
 
-    qvm-run "${QVM_RUN_OPTS[@]}" "$vm" "pkill -f \"socat.*2222\" || true"
-    qvm-run "${QVM_RUN_OPTS[@]}" "$vm" "qvm-connect-tcp 2222:${BACKUP_VM}:22" &
-    qvm-run "${QVM_RUN_OPTS[@]}" "$vm" "ssh-keygen -t ed25519"
-    qvm-run "${QVM_RUN_OPTS[@]}" "$vm" "ssh-copy-id -o StrictHostKeyChecking=no -p 2222 user@localhost"
+    qvm-run "${QVM_RUN_OPTS[@]}" "$VM" "pkill -f \"socat.*2222\" || true"
+    qvm-run "${QVM_RUN_OPTS[@]}" "$VM" "qvm-connect-tcp 2222:${BACKUP_VM}:22" &
+    qvm-run "${QVM_RUN_OPTS[@]}" "$VM" "ssh-keygen -t ed25519"
+    qvm-run "${QVM_RUN_OPTS[@]}" "$VM" "ssh-copy-id -o StrictHostKeyChecking=no -p 2222 user@localhost"
 }
 
 # Save the qube's dom0-side settings to ${CONFIG_DEST}/<vm>/ on the backup.
 # Kept outside the rsync destination so rsync --delete does not remove it.
 save_vm_config() {
-    local vm="${1:?usage: save_vm_config <vm>}"
-    local dir
-    local rc=0
+    local -r VM="${1:?usage: save_vm_config <vm>}"
+    local DIR
+    local RC=0
 
-    dir="$(mktemp -d "/tmp/qube_backup-config.XXXXXX")" || return 1
+    DIR="$(mktemp -d "/tmp/qube_backup-config.XXXXXX")" || return 1
 
-    qvm-prefs "$vm" > "${dir}/prefs.txt" || rc=1
-    qvm-features "$vm" > "${dir}/features.txt" || rc=1
-    qvm-service "$vm" > "${dir}/services.txt" || rc=1
-    qvm-firewall "$vm" list > "${dir}/firewall.txt" || rc=1
-    qvm-tags "$vm" list > "${dir}/tags.txt" || rc=1
+    qvm-prefs "$VM" > "${DIR}/prefs.txt" || RC=1
+    qvm-features "$VM" > "${DIR}/features.txt" || RC=1
+    qvm-service "$VM" > "${DIR}/services.txt" || RC=1
+    qvm-firewall "$VM" list > "${DIR}/firewall.txt" || RC=1
+    qvm-tags "$VM" list > "${DIR}/tags.txt" || RC=1
 
     if [[ -n "$DRY_RUN" ]]; then
-        notify "-- ${vm}: (dry run) would save qube settings to ${CONFIG_DEST}/${vm}/"
-    elif ! tar -C "$dir" -cf - . | qvm-run -p -u user "$BACKUP_VM" \
-        "mkdir -p '${CONFIG_DEST}/${vm}' && tar -C '${CONFIG_DEST}/${vm}' -xf -"
+        notify "-- ${VM}: (dry run) would save qube settings to ${CONFIG_DEST}/${VM}/"
+    elif ! tar -C "$DIR" -cf - . | qvm-run -p -u user "$BACKUP_VM" \
+        "mkdir -p '${CONFIG_DEST}/${VM}' && tar -C '${CONFIG_DEST}/${VM}' -xf -"
     then
-        rc=1
+        RC=1
     fi
 
-    rm -rf -- "$dir"
-    return "$rc"
+    rm -rf -- "$DIR"
+    return "$RC"
 }
 
 # Print the rsync script that runs inside <vm>. It is piped to "bash -s".
 backup_script() {
-    local vm="${1:?usage: backup_script <vm>}"
+    local -r VM="${1:?usage: backup_script <vm>}"
 
     cat <<EOF
 rsync \
@@ -296,75 +302,75 @@ rsync \
     --exclude="python_envs/" \
     --rsh="ssh ${SSH_OPTS}" \
     /home/user/ \
-    user@localhost:${BACKUP_DEST}/${vm}/ \
+    user@localhost:${BACKUP_DEST}/${VM}/ \
     </dev/null
 EOF
 }
 
 # Back up one qube. Returns non-zero if any step failed; never exits the script.
 backup_vm() {
-    local vm="${1:?usage: backup_vm <vm>}"
-    local started=0
-    local rc=0
-    local rsync_rc
+    local -r VM="${1:?usage: backup_vm <vm>}"
+    local STARTED=0
+    local RC=0
+    local RSYNC_RC
 
-    if ! qvm-check --quiet "$vm" 2>/dev/null; then
-        notify "ERROR: ${vm}: qube does not exist"
+    if ! qvm-check --quiet "$VM" 2>/dev/null; then
+        notify "ERROR: ${VM}: qube does not exist"
         return 1
     fi
 
-    if ! qvm-check --quiet --running "$vm" 2>/dev/null; then
-        notify "-- ${vm}: not running, starting it"
-        if ! qvm-start "$vm"; then
-            notify "ERROR: ${vm}: could not start"
+    if ! qvm-check --quiet --running "$VM" 2>/dev/null; then
+        notify "-- ${VM}: not running, starting it"
+        if ! qvm-start "$VM"; then
+            notify "ERROR: ${VM}: could not start"
             return 1
         fi
-        started=1
+        STARTED=1
     fi
 
-    if ! save_vm_config "$vm"; then
-        notify "ERROR: ${vm}: could not save qube settings"
-        rc=1
+    if ! save_vm_config "$VM"; then
+        notify "ERROR: ${VM}: could not save qube settings"
+        RC=1
     fi
 
-    if tunnel_start "$vm"; then
-        if backup_script "$vm" | qvm-run "${QVM_RUN_OPTS[@]}" -u user "$vm" 'bash -s'; then
-            rsync_rc=0
+    if tunnel_start "$VM"; then
+        if backup_script "$VM" | qvm-run "${QVM_RUN_OPTS[@]}" -u user "$VM" 'bash -s'; then
+            RSYNC_RC=0
         else
-            rsync_rc=$?
+            RSYNC_RC=$?
         fi
 
-        case "$rsync_rc" in
+        case "$RSYNC_RC" in
             0) ;;
-            24) notify "-- ${vm}: some files vanished during transfer (rsync 24), treated as success" ;;
+            24) notify "-- ${VM}: some files vanished during transfer (rsync 24), treated as success" ;;
             *)
-                notify "ERROR: ${vm}: rsync failed with exit code ${rsync_rc}"
-                rc=1
+                notify "ERROR: ${VM}: rsync failed with exit code ${RSYNC_RC}"
+                RC=1
                 ;;
         esac
 
-        tunnel_stop "$vm" || notify "WARNING: ${vm}: could not stop the ssh tunnel"
+        tunnel_stop "$VM" || notify "WARNING: ${VM}: could not stop the ssh tunnel"
     else
-        notify "ERROR: ${vm}: ssh tunnel to ${BACKUP_VM} did not start"
-        rc=1
+        notify "ERROR: ${VM}: ssh tunnel to ${BACKUP_VM} did not start"
+        RC=1
     fi
 
-    if ((started)); then
-        notify "-- ${vm}: shutting down (it was not running before)"
-        qvm-shutdown --wait "$vm" || notify "WARNING: ${vm}: shutdown failed"
+    if ((STARTED)); then
+        notify "-- ${VM}: shutting down (it was not running before)"
+        qvm-shutdown --wait "$VM" || notify "WARNING: ${VM}: shutdown failed"
     fi
 
-    return "$rc"
+    return "$RC"
 }
 
 main() {
-    local vm
-    local vm_start
-    local run_start=$SECONDS
-    local -a results=()
-    local -a failed=()
-    local -a skipped=()
-    local upload_failed=0
+    local -r RUN_START=$SECONDS
+    local VM
+    local VM_START
+    local -a RESULTS=()
+    local -a FAILED=()
+    local -a SKIPPED=()
+    local UPLOAD_FAILED=0
 
     exec > >(tee -a "$LOG_FILE") 2>&1
 
@@ -373,46 +379,46 @@ main() {
     backup_setup
     notify "Qube Backup starting: ${BACKUP_VMS[*]}"
 
-    for vm in "${BACKUP_VMS[@]}"; do
-        notify "-- ${vm}: starting backup"
-        vm_start=$SECONDS
+    for VM in "${BACKUP_VMS[@]}"; do
+        notify "-- ${VM}: starting backup"
+        VM_START=$SECONDS
 
-        if backup_vm "$vm"; then
-            results+=("${vm}: ok ($((SECONDS - vm_start))s)")
+        if backup_vm "$VM"; then
+            RESULTS+=("${VM}: ok ($((SECONDS - VM_START))s)")
         else
-            results+=("${vm}: FAILED ($((SECONDS - vm_start))s)")
-            failed+=("$vm")
+            RESULTS+=("${VM}: FAILED ($((SECONDS - VM_START))s)")
+            FAILED+=("$VM")
         fi
 
-        notify "-- ${vm}: finished rsync in $((SECONDS - vm_start))s"
+        notify "-- ${VM}: finished rsync in $((SECONDS - VM_START))s"
 
         # Upload this qube's files before starting the next one, so the
         # cache in back2 only ever holds one qube's changes.
-        if ! backup_wait "$vm"; then
-            results[-1]="${vm}: FAILED, uploads not confirmed ($((SECONDS - vm_start))s)"
-            [[ " ${failed[*]} " == *" ${vm} "* ]] || failed+=("$vm")
-            upload_failed=1
+        if ! backup_wait "$VM"; then
+            RESULTS[-1]="${VM}: FAILED, uploads not confirmed ($((SECONDS - VM_START))s)"
+            [[ " ${FAILED[*]} " == *" ${VM} "* ]] || FAILED+=("$VM")
+            UPLOAD_FAILED=1
             break
         fi
-        results[-1]="${results[-1]%(*}($((SECONDS - vm_start))s incl. upload)"
+        RESULTS[-1]="${RESULTS[-1]%(*}($((SECONDS - VM_START))s incl. upload)"
     done
 
-    if ((upload_failed)); then
-        notify "ERROR: stopped after ${vm}; leaving ${BACKUP_VM}'s mount running so queued uploads are not lost"
-        skipped=("${BACKUP_VMS[@]:${#results[@]}}")
-        if [[ ${#skipped[@]} -gt 0 ]]; then
-            results+=("skipped: ${skipped[*]}")
-            failed+=("${skipped[@]}")
+    if ((UPLOAD_FAILED)); then
+        notify "ERROR: stopped after ${VM}; leaving ${BACKUP_VM}'s mount running so queued uploads are not lost"
+        SKIPPED=("${BACKUP_VMS[@]:${#RESULTS[@]}}")
+        if [[ ${#SKIPPED[@]} -gt 0 ]]; then
+            RESULTS+=("skipped: ${SKIPPED[*]}")
+            FAILED+=("${SKIPPED[@]}")
         fi
     else
         backup_shutdown
     fi
 
-    notify "==== Summary ($((SECONDS - run_start))s total, log: ${LOG_FILE})"
-    printf '    %s\n' "${results[@]}" >&2
+    notify "==== Summary ($((SECONDS - RUN_START))s total, log: ${LOG_FILE})"
+    printf '    %s\n' "${RESULTS[@]}" >&2
 
-    if [[ ${#failed[@]} -gt 0 ]]; then
-        notify "...Qube Backup finished with errors: ${failed[*]}"
+    if [[ ${#FAILED[@]} -gt 0 ]]; then
+        notify "...Qube Backup finished with errors: ${FAILED[*]}"
         exit 1
     fi
 

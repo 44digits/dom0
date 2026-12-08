@@ -6,21 +6,21 @@
 # and the directory cache is loaded.
 set -euo pipefail
 
-src="BB01:"
-mnt="$HOME/mount/backblaze"
-cache_dir="$HOME/.cache/rclone"          # needs room for the cache plus the largest changed qube
-log="/tmp/rclone-bb01.log"               # in /tmp so it is cleared on reboot
+declare -r SRC="BB01:"
+declare -r MNT="$HOME/mount/backblaze"
+declare -r CACHE_DIR="$HOME/.cache/rclone"       # needs room for the cache plus the largest changed qube
+declare -r LOG="/tmp/rclone-bb01.log"            # in /tmp so it is cleared on reboot
 
-mkdir -p "$mnt" "$cache_dir"
+mkdir -p "$MNT" "$CACHE_DIR"
 
-if mountpoint -q "$mnt"; then
-    echo "$mnt is already mounted" >&2
+if mountpoint -q "$MNT"; then
+    echo "$MNT is already mounted" >&2
     exit 0
 fi
 
-rclone mount "$src" "$mnt" \
+rclone mount "$SRC" "$MNT" \
     --daemon \
-    --cache-dir "$cache_dir" \
+    --cache-dir "$CACHE_DIR" \
     --vfs-cache-mode writes \
     --vfs-cache-max-size 6G \
     --vfs-cache-min-free-space 1G \
@@ -40,7 +40,7 @@ rclone mount "$src" "$mnt" \
     --rc \
     --rc-addr 127.0.0.1:5572 \
     --rc-no-auth \
-    --log-file "$log" \
+    --log-file "$LOG" \
     --log-level NOTICE
 
 # --daemon waits until the mount is up, so the rc server is ready here.
