@@ -383,7 +383,8 @@ backup_script() {
 
     cat <<EOF
         rsync \
-            -rtx \
+            -rltx \
+            --omit-link-times \
             ${DRY_RUN} \
             --info=name1,del1,stats2 \
             --whole-file \

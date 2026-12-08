@@ -28,6 +28,7 @@ rclone mount "$SRC" "$MNT" \
     --vfs-cache-poll-interval 1m \
     --vfs-write-back 10s \
     --vfs-fast-fingerprint \
+    --vfs-links \
     --dir-cache-time 72h \
     --attr-timeout 30s \
     --buffer-size 16M \
