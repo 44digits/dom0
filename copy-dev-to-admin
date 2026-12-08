@@ -1,0 +1,121 @@
+#!/bin/bash
+#
+# copy-dev-to-admin — run in dom0.
+#
+# Copies /home/user/dev/dom0/admin from the "dev" qube back into dom0's ~/admin.
+# The reverse of copy-admin-to-dev. By default only files modified today (since
+# local midnight, by dom0's clock) are copied. Directory structure is preserved.
+#
+# Usage:
+#   copy-dev-to-admin            # copy files modified today
+#   copy-dev-to-admin --all      # copy every file
+#   copy-dev-to-admin -n [--all] # dry run: list what would be copied
+#
+# To change the source qube or folders, edit the Settings section of this script.
+#
+set -euo pipefail
+
+# --- Settings ---------------------------------------------------------------
+declare -r VM="dev"                      # source qube
+declare -r VM_USER="user"                # user to run as in the qube
+declare -r SRC="/home/user/dev/dom0"     # folder in the qube containing the source folder
+declare -r DEST_PARENT="$HOME"           # dom0 folder containing the destination folder
+declare -r DIR_NAME="admin"              # folder name (same on both sides)
+# ----------------------------------------------------------------------------
+
+usage() {
+    sed -n '3,15p' "$0" | sed 's/^# \{0,1\}//'
+}
+
+die() { echo "Error: $*" >&2; exit 1; }
+
+declare ALL=0
+declare DRY_RUN=0
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --all)         ALL=1 ;;
+        -n|--dry-run)  DRY_RUN=1 ;;
+        -h|--help)     usage; exit 0 ;;
+        *)             echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
+    esac
+    shift
+done
+declare -r ALL DRY_RUN
+
+command -v qvm-run >/dev/null || die "qvm-run not found (this script must run in dom0)"
+
+declare -r TODAY="$(date +%F)"
+if (( ALL )); then
+    declare -r FILTER=""
+    declare -r DESC="files (all)"
+else
+    declare -r FILTER="-newermt $TODAY"   # modified at or after local midnight today
+    declare -r DESC="files modified today ($TODAY)"
+fi
+
+# Ask the qube for "<octal mode> <path>" records, NUL-separated, paths relative
+# to $SRC (e.g. "755 admin/qube_backup"). Only regular files are listed.
+declare -r Q_SRC="$(printf '%q' "$SRC")"
+declare -r Q_DIR="$(printf '%q' "$DIR_NAME")"
+declare -r LIST_FILE="$(mktemp)"
+trap 'rm -f -- "$LIST_FILE"' EXIT
+qvm-run --pass-io --no-gui -u "$VM_USER" "$VM" \
+    "cd $Q_SRC && find $Q_DIR -type f $FILTER -printf '%m %p\\0'" > "$LIST_FILE" \
+    || die "could not list files in $VM:$SRC/$DIR_NAME"
+declare -a ENTRIES=()
+mapfile -d '' ENTRIES < <(sort -z "$LIST_FILE")
+declare -r ENTRIES
+declare ENTRY
+
+if (( ${#ENTRIES[@]} == 0 )); then
+    echo "No $DESC in $VM:$SRC/$DIR_NAME — nothing to copy."
+    exit 0
+fi
+
+# The listing comes from another qube: validate every record before using it,
+# so a path can never point outside ~/$DIR_NAME in dom0.
+validate() {
+    local -r MODE="$1" REL="$2"
+    [[ "$MODE" =~ ^[0-7]{3,4}$ ]]                 || die "bad mode '$MODE' for '$REL'"
+    [[ "$REL" == "$DIR_NAME"/* ]]                 || die "unexpected path: $REL"
+    [[ "$REL" != *[[:cntrl:]]* ]]                 || die "control character in path: $REL"
+    [[ "/$REL/" != *"/../"* && "/$REL/" != *"/./"* && "$REL" != *//* ]] \
+                                                  || die "unsafe path: $REL"
+}
+
+for ENTRY in "${ENTRIES[@]}"; do
+    validate "${ENTRY%% *}" "${ENTRY#* }"
+done
+
+echo "Copying ${#ENTRIES[@]} $DESC from $VM:$SRC/$DIR_NAME to ~/$DIR_NAME"
+for ENTRY in "${ENTRIES[@]}"; do
+    printf '  %s\n' "${ENTRY#* }"
+done
+
+if (( DRY_RUN )); then
+    echo "(dry run — nothing copied)"
+    exit 0
+fi
+
+# Copy one file: stream it with cat into a temp file next to the target, set
+# its permissions (setuid/setgid/sticky bits dropped), then move it into place.
+copy_one() {
+    local -r MODE="$1" REL="$2"
+    local -r TARGET="$DEST_PARENT/$REL"
+    local -r Q_REL="$(printf '%q' "$REL")"
+    mkdir -p -- "$(dirname -- "$TARGET")"
+    local -r TMP="$(mktemp -- "$TARGET.XXXXXX")"
+    if qvm-run --pass-io --no-gui -u "$VM_USER" "$VM" "cat -- $Q_SRC/$Q_REL" > "$TMP"; then
+        chmod -- "$(printf '%o' $(( 8#$MODE & 8#0777 )))" "$TMP"
+        mv -f -- "$TMP" "$TARGET"
+    else
+        rm -f -- "$TMP"
+        die "failed to copy $REL"
+    fi
+}
+
+for ENTRY in "${ENTRIES[@]}"; do
+    copy_one "${ENTRY%% *}" "${ENTRY#* }"
+done
+
+echo "Done."
