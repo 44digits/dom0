@@ -182,16 +182,16 @@ backup_wait() {
 # Unmount first so rclone can exit cleanly; kill it only if it hangs.
 backup_shutdown() {
     qvm-run "${QVM_RUN_OPTS[@]}" -u user "$BACKUP_VM" 'bash -s' <<EOF
-if mountpoint -q '${BACKUP_MOUNT}'; then
-    fusermount3 -u '${BACKUP_MOUNT}' || echo "warning: unmount of ${BACKUP_MOUNT} failed" >&2
-fi
-for I in \$(seq 1 30); do
-    pgrep -x rclone >/dev/null || exit 0
-    sleep 1
-done
-echo "rclone still running after unmount; killing it" >&2
-killall rclone 2>/dev/null || true
-exit 0
+        if mountpoint -q '${BACKUP_MOUNT}'; then
+            fusermount3 -u '${BACKUP_MOUNT}' || echo "warning: unmount of ${BACKUP_MOUNT} failed" >&2
+        fi
+        for I in \$(seq 1 30); do
+            pgrep -x rclone >/dev/null || exit 0
+            sleep 1
+        done
+        echo "rclone still running after unmount; killing it" >&2
+        killall rclone 2>/dev/null || true
+        exit 0
 EOF
 }
 
@@ -202,21 +202,21 @@ tunnel_start() {
     local -r VM="${1:?usage: tunnel_start <vm>}"
 
     qvm-run "${QVM_RUN_OPTS[@]}" -u user "$VM" 'bash -s' <<EOF
-PIDFILE='${TUNNEL_PIDFILE}'
-if [ -f "\$PIDFILE" ]; then
-    kill -- "-\$(cat "\$PIDFILE")" 2>/dev/null
-    rm -f "\$PIDFILE"
-fi
-setsid nohup qvm-connect-tcp 2222:${BACKUP_VM}:22 </dev/null >/dev/null 2>&1 &
-echo \$! > "\$PIDFILE"
-for I in \$(seq 1 40); do
-    if ssh ${SSH_OPTS} -o BatchMode=yes -o ConnectTimeout=2 user@localhost true </dev/null 2>/dev/null; then
-        exit 0
-    fi
-    sleep 0.5
-done
-echo "ssh to ${BACKUP_VM} through port 2222 did not work within 20 seconds" >&2
-exit 1
+        PIDFILE='${TUNNEL_PIDFILE}'
+        if [ -f "\$PIDFILE" ]; then
+            kill -- "-\$(cat "\$PIDFILE")" 2>/dev/null
+            rm -f "\$PIDFILE"
+        fi
+        setsid nohup qvm-connect-tcp 2222:${BACKUP_VM}:22 </dev/null >/dev/null 2>&1 &
+        echo \$! > "\$PIDFILE"
+        for I in \$(seq 1 40); do
+            if ssh ${SSH_OPTS} -o BatchMode=yes -o ConnectTimeout=2 user@localhost true </dev/null 2>/dev/null; then
+                exit 0
+            fi
+            sleep 0.5
+        done
+        echo "ssh to ${BACKUP_VM} through port 2222 did not work within 20 seconds" >&2
+        exit 1
 EOF
 }
 
@@ -224,12 +224,12 @@ tunnel_stop() {
     local -r VM="${1:?usage: tunnel_stop <vm>}"
 
     qvm-run "${QVM_RUN_OPTS[@]}" -u user "$VM" 'bash -s' <<EOF
-PIDFILE='${TUNNEL_PIDFILE}'
-if [ -f "\$PIDFILE" ]; then
-    kill -- "-\$(cat "\$PIDFILE")" 2>/dev/null
-    rm -f "\$PIDFILE"
-fi
-exit 0
+        PIDFILE='${TUNNEL_PIDFILE}'
+        if [ -f "\$PIDFILE" ]; then
+            kill -- "-\$(cat "\$PIDFILE")" 2>/dev/null
+            rm -f "\$PIDFILE"
+        fi
+        exit 0
 EOF
 }
 
@@ -274,36 +274,36 @@ backup_script() {
     local -r VM="${1:?usage: backup_script <vm>}"
 
     cat <<EOF
-rsync \
-    -rtx \
-    ${DRY_RUN} \
-    --info=name1,del1,stats2 \
-    --whole-file \
-    --inplace \
-    --modify-window=1 \
-    --delete \
-    --exclude="*.iso" \
-    --exclude=".cache/" \
-    --exclude="*R/x86_64-pc-linux-gnu-library/***" \
-    --exclude="*[Cc]ache/" \
-    --exclude="CachedData/" \
-    --exclude="*[Tt]humbnails/" \
-    --exclude="*[Tt]rash/" \
-    --exclude=".Trash-*/" \
-    --exclude="*venv/" \
-    --exclude=".kodi/" \
-    --exclude=".local/lib/" \
-    --exclude=".mozilla/**/storage/***" \
-    --exclude=".npm/" \
-    --exclude=".nvm/" \
-    --exclude=".vscode/extensions/" \
-    --exclude=".zoom/" \
-    --exclude="anaconda*/" \
-    --exclude="python_envs/" \
-    --rsh="ssh ${SSH_OPTS}" \
-    /home/user/ \
-    user@localhost:${BACKUP_DEST}/${VM}/ \
-    </dev/null
+        rsync \
+            -rtx \
+            ${DRY_RUN} \
+            --info=name1,del1,stats2 \
+            --whole-file \
+            --inplace \
+            --modify-window=1 \
+            --delete \
+            --exclude="*.iso" \
+            --exclude=".cache/" \
+            --exclude="*R/x86_64-pc-linux-gnu-library/***" \
+            --exclude="*[Cc]ache/" \
+            --exclude="CachedData/" \
+            --exclude="*[Tt]humbnails/" \
+            --exclude="*[Tt]rash/" \
+            --exclude=".Trash-*/" \
+            --exclude="*venv/" \
+            --exclude=".kodi/" \
+            --exclude=".local/lib/" \
+            --exclude=".mozilla/**/storage/***" \
+            --exclude=".npm/" \
+            --exclude=".nvm/" \
+            --exclude=".vscode/extensions/" \
+            --exclude=".zoom/" \
+            --exclude="anaconda*/" \
+            --exclude="python_envs/" \
+            --rsh="ssh ${SSH_OPTS}" \
+            /home/user/ \
+            user@localhost:${BACKUP_DEST}/${VM}/ \
+            </dev/null
 EOF
 }
 
