@@ -9,23 +9,14 @@ set -euo pipefail
 src="BB01:"
 mnt="$HOME/mount/backblaze"
 cache_dir="$HOME/.cache/rclone"          # needs room for the cache plus the largest changed qube
-log="$HOME/.local/state/rclone-bb01.log"
-rc_user="backup"
-rc_pass_file="$HOME/.config/rclone/rc.pass"   # read by qube_backup for "rclone rc" calls
+log="/tmp/rclone-bb01.log"               # in /tmp so it is cleared on reboot
 
-mkdir -p "$mnt" "$cache_dir" "$(dirname "$log")" "$(dirname "$rc_pass_file")"
+mkdir -p "$mnt" "$cache_dir"
 
 if mountpoint -q "$mnt"; then
     echo "$mnt is already mounted" >&2
     exit 0
 fi
-
-# New random password for the rc server on every mount. Passed through the
-# environment so it doesn't show up in the process list.
-(umask 077 && head -c 24 /dev/urandom | base64 > "$rc_pass_file")
-export RCLONE_RC_USER="$rc_user"
-RCLONE_RC_PASS="$(cat "$rc_pass_file")"
-export RCLONE_RC_PASS
 
 rclone mount "$src" "$mnt" \
     --daemon \
@@ -48,13 +39,11 @@ rclone mount "$src" "$mnt" \
     --fast-list \
     --rc \
     --rc-addr 127.0.0.1:5572 \
+    --rc-no-auth \
     --log-file "$log" \
     --log-level NOTICE
-
-unset RCLONE_RC_USER RCLONE_RC_PASS
 
 # --daemon waits until the mount is up, so the rc server is ready here.
 # Load the whole directory tree into the cache before returning, so the
 # backup's rsync listings are served from the cache.
-rclone rc --user "$rc_user" --pass "$(cat "$rc_pass_file")" \
-    vfs/refresh recursive=true >/dev/null
+rclone rc vfs/refresh recursive=true >/dev/null

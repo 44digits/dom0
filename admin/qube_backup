@@ -20,9 +20,8 @@ declare TUNNEL_PIDFILE="/tmp/qube_backup_tunnel.pid"
 declare SSH_OPTS="-p 2222 -T -x -c aes128-gcm@openssh.com -o Compression=no -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR"
 declare LOG_FILE="/tmp/qube_backup-$(date +%Y%m%d-%H%M%S).log"
 declare DRY_RUN=""
-# "rclone rc" with the password mount-backup writes in back2 (expanded in back2).
-declare RCLONE_RC='rclone rc --user backup --pass "$(cat "$HOME/.config/rclone/rc.pass")"'
-declare RCLONE_LOG="/home/user/.local/state/rclone-bb01.log"
+declare RCLONE_RC="rclone rc"
+declare RCLONE_LOG="/tmp/rclone-bb01.log"     # written by mount-backup in back2
 declare UPLOAD_TIMEOUT=$((6 * 3600))    # max wait for one qube's uploads
 declare UPLOAD_ERROR_TIMEOUT=300        # give up when only failing uploads are left this long
 #    duke
