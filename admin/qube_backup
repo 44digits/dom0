@@ -409,6 +409,7 @@ backup_script() {
             --exclude=".zoom/" \
             --exclude="anaconda*/" \
             --exclude="python_envs/" \
+            --exclude="__pycache__/" \
             --rsh="ssh ${SSH_OPTS}" \
             /home/user/ \
             user@localhost:${BACKUP_DEST}/${VM}/ \
