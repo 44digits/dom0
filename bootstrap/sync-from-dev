@@ -1,15 +1,15 @@
 #!/bin/bash
 #
-# copy-dev-to-admin — run in dom0.
+# sync-from-dev — run in dom0.
 #
-# Copies /home/user/dev/dom0/admin from the "dev" qube back into dom0's ~/admin.
-# The reverse of copy-admin-to-dev. By default only files modified today (since
-# local midnight, by dom0's clock) are copied. Directory structure is preserved.
+# Copies the repo /home/user/dev/dom0 from the "dev" qube into dom0's ~/dom0
+# (.git excluded; gitignored secrets included). The reverse of sync-to-dev. By
+# default only files modified today (by dom0's clock) are copied.
 #
 # Usage:
-#   copy-dev-to-admin            # copy files modified today
-#   copy-dev-to-admin --all      # copy every file
-#   copy-dev-to-admin -n [--all] # dry run: list what would be copied
+#   sync-from-dev            # copy files modified today
+#   sync-from-dev --all      # copy every file
+#   sync-from-dev -n [--all] # dry run: list what would be copied
 #
 # To change the source qube or folders, edit the Settings section of this script.
 #
@@ -18,9 +18,9 @@ set -euo pipefail
 # --- Settings ---------------------------------------------------------------
 declare -r VM="dev"                      # source qube
 declare -r VM_USER="user"                # user to run as in the qube
-declare -r SRC="/home/user/dev/dom0"     # folder in the qube containing the source folder
+declare -r SRC="/home/user/dev"          # folder in the qube containing the source folder
 declare -r DEST_PARENT="$HOME"           # dom0 folder containing the destination folder
-declare -r DIR_NAME="admin"              # folder name (same on both sides)
+declare -r DIR_NAME="dom0"               # folder name (same on both sides)
 # ----------------------------------------------------------------------------
 
 usage() {
@@ -54,13 +54,14 @@ else
 fi
 
 # Ask the qube for "<octal mode> <path>" records, NUL-separated, paths relative
-# to $SRC (e.g. "755 admin/qube_backup"). Only regular files are listed.
+# to $SRC (e.g. "755 dom0/dom0/bin/qube_backup"). Only regular files are listed;
+# the repo's .git folder is skipped.
 declare -r Q_SRC="$(printf '%q' "$SRC")"
 declare -r Q_DIR="$(printf '%q' "$DIR_NAME")"
 declare -r LIST_FILE="$(mktemp)"
 trap 'rm -f -- "$LIST_FILE"' EXIT
 qvm-run --pass-io --no-gui -u "$VM_USER" "$VM" \
-    "cd $Q_SRC && find $Q_DIR -type f $FILTER -printf '%m %p\\0'" > "$LIST_FILE" \
+    "cd $Q_SRC && find $Q_DIR -path $Q_DIR/.git -prune -o -type f $FILTER -printf '%m %p\\0'" > "$LIST_FILE" \
     || die "could not list files in $VM:$SRC/$DIR_NAME"
 declare -a ENTRIES=()
 mapfile -d '' ENTRIES < <(sort -z "$LIST_FILE")

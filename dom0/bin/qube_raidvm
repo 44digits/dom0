@@ -14,7 +14,7 @@ declare _USB_MOUNTPOINT="/home/user/usb"
 declare _SOFTWARELIST="openssh-server"
 declare __dialogheight=600
 
-source $(dirname "$0")/qubes_functions
+source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../lib/qubes_functions"
 set -e
 
 
@@ -142,71 +142,3 @@ function main () {
 
 main
 
-
-
-
-
-
-
-: <<'END'
-sudo iptables -I INPUT -s 0/0 -j ACCEPT
-sudo dnf install openssh-server
-sudo systemctl enable sshd
-sudo systemctl start sshd
-sudo systemctl status sshd
-cd /usr/lib/systemd/system
-ls
-ls ssh&
-ls ssh*
-less sshd.service 
-ssh-keygen -t rsa
-cd
-ls .ssh
-cd .ssh/
-qvm-copy id_rsa
-whoami
-sudo passwd user
-passwd
-which passwd
-passwd
-ls /etc
-cat /etc/passwd
-sudo -s
-sudo dnf install passwd
-sudo passwd user
-cd
-rm -rf .ssh
-cd QubesIncoming/disp7399/
-sl
-ls
-mv id_rsa.pub ~/
-cd
-ls
-mkdir .ssh
-ls 
-ls .ssh
-cat .ssh/authorized_keys 
-cat id_rsa.pub 
-ls -al 
-chmod 700 .ssh/
-cd .ssh
-ls -al
-cd
-rm -rf .ssh
-ssh-keygen -t rsa
-ls -al
-cd .ssh
-ls -al
-mv id_rsa.pub authorized_keys
-chmod 600 authorized_keys 
-ls -l
-qvm-copy id_rsa 
-cd
-passwd --help
-sudo passwd -d user
-cd
- ls -al
-ls .config/
-ls .cache/
-ls .local/share/
-END

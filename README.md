@@ -1,0 +1,63 @@
+# dom0
+
+Helper scripts and config for my QubesOS installation. The repo is edited in
+the `dev` qube (`/home/user/dev/dom0`) and copied into dom0 at `~/dom0`.
+
+## Layout
+
+| Folder | Runs in | What it holds |
+| --- | --- | --- |
+| `bootstrap/` | dom0 | `sync-from-dev`, `sync-to-dev` (copy the repo between dev and dom0), `install` |
+| `dom0/bin/` | dom0 | `qube_*` utilities |
+| `dom0/lib/` | dom0 | `qubes_functions`, sourced by the scripts in `dom0/bin` |
+| `dom0/etc/` | dom0 | Qubes policy and GUI config files |
+| `dom0/xfce/` | dom0 | XFCE setup scripts |
+| `dom0/third-party/` | dom0 | Scripts from elsewhere (source URL in each file) |
+| `wallpapers/` | dom0 | Desktop background images |
+| `salt/` | dom0 → VMs | Salt formulas; copied to `/srv/user_salt` by `bootstrap/install` |
+| `salt/<formula>/files/` | VMs | Files a formula installs, including the VM utilities in `salt/utils/files/` |
+| `extras/` | elsewhere | Setup scripts for Raspberry Pi and Ubuntu, not used by Qubes |
+
+Scripts in `dom0/bin` find `dom0/lib` relative to their own location, so they
+work from PATH or through a symlink.
+
+## Formulas
+
+| Formula | Target | Status |
+| --- | --- | --- |
+| `backup` | back2 (`backup.top`) | Installs `mount-backup` |
+| `utils` | AppVMs (no top file yet) | Installs VM utilities into `/usr/local` |
+| `congy`, `dotfiles`, `email`, `firefox`, `nemo`, `printer`, `vineland`, `vpn` | — | `files/` only; `init.sls` still to write |
+
+## Secrets
+
+`*.secret`, `*.secrets` and `*.remmina` files sit next to the scripts that use
+them and are gitignored. `sync-from-dev` copies them to dom0; `bootstrap/install`
+does not copy them into `/srv/user_salt`.
+
+## Setup in dom0
+
+First time, fetch the sync script from dev, then copy the whole repo:
+
+```bash
+qvm-run -p dev 'cat /home/user/dev/dom0/bootstrap/sync-from-dev' > ~/sync-from-dev
+```
+
+```bash
+bash ~/sync-from-dev --all && rm ~/sync-from-dev
+```
+
+```bash
+~/dom0/bootstrap/install
+```
+
+After that, `~/dom0/bootstrap/sync-from-dev` picks up the day's changes, and
+`install` refreshes `/srv/user_salt`. To apply a formula:
+
+```bash
+sudo qubesctl top.enable backup
+```
+
+```bash
+sudo qubesctl --skip-dom0 --targets=back2 state.apply
+```

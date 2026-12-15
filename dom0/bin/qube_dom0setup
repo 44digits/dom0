@@ -6,7 +6,8 @@
 
 declare _MONITOR0="HDMI-2"
 declare _MONITOR1="HDMI-1"
-declare _IMAGEDIRECTORY="/home/coconut/Pictures/background"
+declare _BIN_DIR="$(dirname "$(readlink -f "$0")")"
+declare _IMAGEDIRECTORY="$_BIN_DIR/../../wallpapers"
 
 
 list_displays () {
@@ -58,7 +59,7 @@ xfconf-query \
     --property "/commands/custom/<Primary><Shift>F12" \
     --create \
     --type string \
-    --set "/home/coconut/admin/qube_launcher_launch"
+    --set "$_BIN_DIR/qube_launcher_launch"
 
 # use windows key for copy/paste
 qvm-features dom0 gui-default-secure-copy-sequence 'Mod4-c'

@@ -9,7 +9,7 @@
 
 set -Eeuo pipefail
 
-source "$(dirname "${BASH_SOURCE[0]}")/qubes_functions"
+source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../lib/qubes_functions"
 
 declare -ra QVM_RUN_OPTS=(-p --color-stderr=37)
 declare -r BACKUP_VM="back2"

@@ -6,8 +6,7 @@
 #
 # 2020.03.11
 
-#source $(dirname "$0")/qubes_functions
-source /home/coconut/admin/qubes_functions
+source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../lib/qubes_functions"
 declare __notifylevel=1
 
 __DIALOGHEIGHT=770

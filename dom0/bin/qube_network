@@ -8,7 +8,7 @@
 
 declare __notifylevel=2
 
-source $(dirname "$0")/qubes_functions
+source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../lib/qubes_functions"
 set -e
 
 

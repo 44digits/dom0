@@ -4,5 +4,5 @@ declare BACKUPQUBE="back2"
 
 echo "Backing up dom0 admin scripts"
 qvm-run --pass-io --user user $BACKUPQUBE "rm -rf /home/user/QubesIncoming/dom0/"
-qvm-copy-to-vm $BACKUPQUBE ~/admin/
+qvm-copy-to-vm $BACKUPQUBE ~/dom0/
 echo "Done."

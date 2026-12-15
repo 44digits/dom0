@@ -1,16 +1,16 @@
 #!/bin/bash
 #
-# copy-admin-to-dev — run in dom0.
+# sync-to-dev — run in dom0.
 #
-# Copies dom0's ~/admin folder into the "dev" qube at /home/user/dev/dom0/admin.
-# By default only files modified today (since local midnight) are copied.
-# Directory structure under ~/admin is preserved. With --all the whole tree is
+# Copies dom0's ~/dom0 folder into the "dev" qube at /home/user/dev/dom0, for
+# edits made in dom0. By default only files modified today (since local
+# midnight) are copied. Directory structure under ~/dom0 is preserved. With --all the whole tree is
 # copied recursively, including empty directories.
 #
 # Usage:
-#   copy-admin-to-dev            # copy files modified today
-#   copy-admin-to-dev --all      # copy every file
-#   copy-admin-to-dev -n [--all] # dry run: list what would be copied
+#   sync-to-dev            # copy files modified today
+#   sync-to-dev --all      # copy every file
+#   sync-to-dev -n [--all] # dry run: list what would be copied
 #
 # To change the target qube or destination, edit the Settings section of this script.
 #
@@ -19,9 +19,9 @@ set -euo pipefail
 # --- Settings ---------------------------------------------------------------
 declare -r VM="dev"                      # target qube
 declare -r VM_USER="user"                # user to run as in the qube
-declare -r DEST="/home/user/dev/dom0"    # destination folder in the qube
+declare -r DEST="/home/user/dev"         # folder in the qube that holds the repo
 declare -r SRC_PARENT="$HOME"            # folder containing the source folder
-declare -r SRC_NAME="admin"              # source folder name
+declare -r SRC_NAME="dom0"               # source folder name
 # ----------------------------------------------------------------------------
 
 usage() {
@@ -47,7 +47,7 @@ command -v qvm-run >/dev/null || die "qvm-run not found (this script must run in
 
 cd "$SRC_PARENT"
 
-# Build the file list (paths relative to $HOME, e.g. admin/foo.sh).
+# Build the file list (paths relative to $HOME, e.g. dom0/dom0/bin/qube_backup).
 if (( ALL )); then
     filter=()
     desc="files (all)"

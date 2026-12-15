@@ -1,0 +1,57 @@
+#!/bin/bash
+#
+# install — run in dom0, after sync-from-dev.
+#
+# 1. Adds this repo's dom0/bin to PATH in ~/.bashrc (once).
+# 2. Copies salt/ into /srv/user_salt so qubesctl can apply the formulas.
+#    Secret files (*.secret, *.secrets, *.remmina) and salt/vpn/files/tmp are
+#    left out: /srv/user_salt is readable by every dom0 user.
+#
+# Usage:
+#   install        # do both steps
+#   install -h     # show this help
+#
+# After install, enable a formula's top file and apply it, for example:
+#   sudo qubesctl top.enable backup
+#   sudo qubesctl --skip-dom0 --targets=back2 state.apply
+#
+set -euo pipefail
+
+declare -r SALT_DEST="/srv/user_salt"
+
+usage() {
+    sed -n '3,17p' "$0" | sed 's/^# \{0,1\}//'
+}
+
+die() { echo "Error: $*" >&2; exit 1; }
+
+case "${1:-}" in
+    "")         ;;
+    -h|--help)  usage; exit 0 ;;
+    *)          echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
+esac
+
+command -v qvm-run >/dev/null || die "qvm-run not found (this script must run in dom0)"
+
+declare -r REPO="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+declare -r BIN_DIR="$REPO/dom0/bin"
+[[ -d "$BIN_DIR" && -d "$REPO/salt" ]] || die "$REPO does not look like the dom0 repo"
+
+echo "== PATH =="
+declare -r PATH_LINE="export PATH=\"$BIN_DIR:\$PATH\"   # added by dom0/bootstrap/install"
+if grep -qxF "$PATH_LINE" ~/.bashrc 2>/dev/null; then
+    echo "~/.bashrc already adds $BIN_DIR"
+else
+    printf '\n%s\n' "$PATH_LINE" >> ~/.bashrc
+    echo "Added $BIN_DIR to PATH in ~/.bashrc (open a new terminal to use it)"
+fi
+
+echo "== Salt =="
+sudo mkdir -p "$SALT_DEST"
+tar -C "$REPO/salt" -cf - \
+        --exclude='*.secret' --exclude='*.secrets' --exclude='*.remmina' \
+        --exclude='./vpn/files/tmp' \
+        . \
+    | sudo tar -C "$SALT_DEST" -xf - --no-same-owner --no-same-permissions
+echo "Copied $REPO/salt to $SALT_DEST"
+echo "Done."

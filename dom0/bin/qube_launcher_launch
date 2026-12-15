@@ -1,0 +1,6 @@
+#!/bin/bash
+
+xfce4-terminal -e "$(dirname "$(readlink -f "$0")")/qube_launcher" --geometry=40x45 &
+
+
+
