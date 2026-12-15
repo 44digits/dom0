@@ -2,9 +2,9 @@
 #
 # addNumberToJpg — run in a qube.
 #
-# Asks for a card number, expiry date and CCV, then writes them into the
+# Asks for a card number, expiry date and CVV, then writes them into the
 # image's XMP Subject tag with exiftool:
-#   exiftool -Subject="<number> <expiry> <ccv>" <file>
+#   exiftool -Subject="<number> <expiry> <cvv>" <file>
 # exiftool keeps the untouched image as <file>_original.
 #
 # Usage:
@@ -43,13 +43,13 @@ declare -r FILE
 [[ "${FILE,,}" == *.jpg || "${FILE,,}" == *.jpeg ]] || die "$FILE is not a .jpg file"
 command -v exiftool >/dev/null || die "exiftool not found (install libimage-exiftool-perl or perl-Image-ExifTool)"
 
-declare NUMBER EXPIRY CCV
+declare NUMBER EXPIRY CVV
 NUMBER="$(ask "Number"      '^[0-9]{12,19}$'             "Enter 12 to 19 digits.")"
 EXPIRY="$(ask "Expiry date" '^(0[1-9]|1[0-2])/[0-9]{2}$' "Enter MM/YY, e.g. 07/30.")"
-CCV="$(ask "CCV"            '^[0-9]{3,4}$'               "Enter 3 or 4 digits.")"
-declare -r NUMBER EXPIRY CCV
+CVV="$(ask "CVV"            '^[0-9]{3,4}$'               "Enter 3 or 4 digits.")"
+declare -r NUMBER EXPIRY CVV
 
 echo "Updating: $FILE"
 # Pass the tag through an argument file on stdin (-@ -) so the card details
 # do not show up in the process list.
-printf -- '-Subject=%s %s %s\n' "$NUMBER" "$EXPIRY" "$CCV" | exiftool -@ - "$FILE"
+printf -- '-Subject=%s %s %s\n' "$NUMBER" "$EXPIRY" "$CVV" | exiftool -@ - "$FILE"
