@@ -410,6 +410,16 @@ backup_script() {
             --exclude="anaconda*/" \
             --exclude="python_envs/" \
             --exclude="__pycache__/" \
+            --exclude="/.config/Claude/claude-code/" \
+            --exclude="/.config/Claude/Shared Dictionary/" \
+            --exclude="/.config/Claude/logs/" \
+            --exclude="/.config/Claude/Crashpad/" \
+            --exclude="/.config/Claude/sentry/" \
+            --exclude="/.config/Claude/fcache/" \
+            --exclude="/.config/Claude/Dictionaries/" \
+            --exclude="/.config/Claude/downloads-under-way/" \
+            --exclude="/.config/Claude/**.tmp-*" \
+            --exclude="/.config/Claude/**.dirty.copy.*" \
             --rsh="ssh ${SSH_OPTS}" \
             /home/user/ \
             user@localhost:${BACKUP_DEST}/${VM}/ \
