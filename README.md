@@ -30,7 +30,7 @@ work from PATH or through a symlink.
 | --- | --- | --- |
 | `backup` | dom0, debian-13-xfce-backup, backup (`backup.top`) | Creates the backup qube: template with rclone, fuse3 and sshd; installs `mount-backup` |
 | `utils` | AppVMs (no top file yet) | Installs VM utilities into `/usr/local` |
-| `localhub` | dom0, debian-13-xfce-ansible, ansible-ctl (`localhub.top`) | Creates the ansible-ctl qube for the localhub Ansible project: template packages, firewall, SSH key, Vault password |
+| `localhub` | dom0, debian-13-xfce-ansible, ansible-ctl (`localhub.top`) | Creates the ansible-ctl qube for the localhub Ansible project: template packages, firewall, SSH key, Vault password, `~/bin/firstRun` setup script |
 | `congy`, `dotfiles`, `email`, `firefox`, `nemo`, `printer`, `vineland`, `vpn` | — | `files/` only; `init.sls` still to write |
 
 ## Secrets

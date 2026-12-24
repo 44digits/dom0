@@ -8,7 +8,8 @@
 #   ~/.ssh/id_ed25519      controller key, no passphrase (ssh-copy-id it to hosts)
 #   ~/.ansible/vault-pass  random Vault password; keep a copy in your password store
 #   ~/backups/             destination for the localhub backup-pull.yml playbook
-# The localhub repo itself is copied in by hand (qvm-copy from dev, git init).
+# ~/bin/firstRun is kept up to date from this repo; run it once to finish the
+# setup (it brings in the localhub repo, copies the SSH key to the hosts, ...).
 
 {{ home }}/.ssh:
   file.directory:
@@ -52,3 +53,12 @@ localhub-vault-pass:
     - user: {{ user }}
     - group: {{ user }}
     - mode: '0700'
+
+# One-time setup walk-through (repo, git, ssh-copy-id, vault, remote).
+{{ home }}/bin/firstRun:
+  file.managed:
+    - source: salt://localhub/files/firstRun
+    - user: {{ user }}
+    - group: {{ user }}
+    - mode: '0755'
+    - makedirs: True

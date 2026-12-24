@@ -1,0 +1,167 @@
+#!/bin/bash
+#
+# firstRun — run in the ansible-ctl qube, once, after the localhub salt states.
+# 2026.12.24
+#
+# Walks through the one-time setup of the localhub Ansible controller:
+#   1. shows the Vault password so you can save it in your password store
+#   2. moves the localhub repo in from ~/QubesIncoming/<dev qube> and git inits it
+#   3. sets your git name and email, if not set
+#   4. checks each host answers and copies the SSH key to it (ssh-copy-id)
+#   5. creates the encrypted group_vars/all/vault.yml and runs "ansible all -m ping"
+#   6. optionally adds a GitHub remote
+# Steps that are already done are skipped, so it is safe to run again.
+#
+# Usage:
+#   firstRun [user@ip ...]    # hosts for step 4; asked for if none are given
+#
+set -euo pipefail
+
+# --- Settings ---------------------------------------------------------------
+declare -r DEV_QUBE="dev"                        # qube the repo is copied from
+declare -r REPO="$HOME/localhub"
+declare -r INCOMING="$HOME/QubesIncoming/$DEV_QUBE/localhub"
+declare -r VAULT_PASS="$HOME/.ansible/vault-pass"
+declare -r SSH_KEY="$HOME/.ssh/id_ed25519"
+# ----------------------------------------------------------------------------
+
+usage() {
+    sed -n '3,17p' "$0" | sed 's/^# \{0,1\}//'
+}
+
+die() { echo "Error: $*" >&2; exit 1; }
+
+step() { printf '\n== %s ==\n' "$*"; }
+
+# ask_yes <question>: true if the answer starts with y (default no).
+ask_yes() {
+    local answer
+    read -r -p "$1 [y/N] " answer || return 1
+    [[ "$answer" =~ ^[Yy] ]]
+}
+
+save_vault_pass() {
+    step "1. Vault password"
+    [[ -s "$VAULT_PASS" ]] || die "$VAULT_PASS is missing; apply the localhub.appvm salt state first"
+    echo "Save this in your password store. Without it vault.yml cannot be decrypted:"
+    echo
+    echo "    $(cat "$VAULT_PASS")"
+    echo
+    read -r -p "Press Enter once it is saved... " _
+}
+
+get_repo() {
+    step "2. localhub repo"
+    if [[ -d "$REPO" ]]; then
+        echo "$REPO already exists"
+    elif [[ -d "$INCOMING" ]]; then
+        mv "$INCOMING" "$REPO"
+        rmdir --ignore-fail-on-non-empty "$(dirname "$INCOMING")" 2>/dev/null || true
+        echo "Moved $INCOMING to $REPO"
+    else
+        echo "Not found. In the $DEV_QUBE qube run:"
+        echo "    qvm-copy /home/user/dev/localhub"
+        echo "choose ansible-ctl as the target, then run firstRun again."
+        return 1
+    fi
+    if [[ -d "$REPO/.git" ]]; then
+        echo "$REPO is already a git repo"
+    else
+        git -C "$REPO" init -q -b main
+        echo "Ran git init in $REPO"
+    fi
+}
+
+set_git_identity() {
+    step "3. git name and email"
+    local name email
+    if ! git config --global user.name >/dev/null; then
+        read -r -p "git user.name: " name
+        [[ -n "$name" ]] && git config --global user.name "$name"
+    fi
+    if ! git config --global user.email >/dev/null; then
+        read -r -p "git user.email: " email
+        [[ -n "$email" ]] && git config --global user.email "$email"
+    fi
+    echo "git user: $(git config --global user.name || echo '(not set)')" \
+         "<$(git config --global user.email || echo 'not set')>"
+}
+
+copy_ssh_keys() {
+    step "4. SSH key on each host"
+    [[ -f "$SSH_KEY.pub" ]] || die "$SSH_KEY.pub is missing; apply the localhub.appvm salt state first"
+    local -a hosts=("$@")
+    local target
+    if (( ${#hosts[@]} == 0 )); then
+        echo "Enter each host as user@ip (IP addresses: .local names do not resolve"
+        echo "from behind sys-firewall). Blank line to finish."
+        while read -r -p "host: " target && [[ -n "$target" ]]; do
+            hosts+=("$target")
+        done
+    fi
+    for target in "${hosts[@]}"; do
+        [[ "$target" == *@* ]] || { echo "skip '$target': use user@ip"; continue; }
+        echo "-- $target"
+        if ! ping -c1 -W2 "${target#*@}" >/dev/null 2>&1; then
+            echo "   no answer to ping; skipped (check the DHCP reservation and qvm-firewall)"
+            continue
+        fi
+        if ssh -o BatchMode=yes -o ConnectTimeout=5 "$target" true 2>/dev/null; then
+            echo "   key login already works"
+        else
+            ssh-copy-id -i "$SSH_KEY.pub" "$target" || echo "   ssh-copy-id failed"
+        fi
+    done
+}
+
+setup_ansible() {
+    step "5. Vault file and ansible ping"
+    if [[ ! -f "$REPO/ansible.cfg" ]]; then
+        echo "No $REPO/ansible.cfg yet: scaffold the repo (plan Phase 1), then run firstRun again."
+        return
+    fi
+    cd "$REPO"
+    if [[ -f group_vars/all/vault.yml ]]; then
+        echo "group_vars/all/vault.yml already exists"
+    else
+        mkdir -p group_vars/all
+        echo "Opening an editor for the new vault.yml (add vault_* keys or just save):"
+        ansible-vault create --vault-password-file "$VAULT_PASS" group_vars/all/vault.yml
+    fi
+    ansible all -m ping || echo "Some hosts did not answer; offline laptops are expected."
+}
+
+add_remote() {
+    step "6. GitHub remote (optional)"
+    if git -C "$REPO" remote get-url origin >/dev/null 2>&1; then
+        echo "origin is $(git -C "$REPO" remote get-url origin)"
+        return
+    fi
+    ask_yes "Add a GitHub remote now?" || { echo "Skipped."; return; }
+    echo "Add this key to the GitHub repo as a deploy key (Settings > Deploy keys,"
+    echo "allow write access), so it only reaches that one repo:"
+    echo
+    cat "$SSH_KEY.pub"
+    echo
+    local url
+    read -r -p "Remote URL (e.g. git@github.com:<user>/localhub.git): " url
+    [[ -n "$url" ]] || { echo "Skipped."; return; }
+    git -C "$REPO" remote add origin "$url"
+    echo "Added origin $url"
+}
+
+main() {
+    case "${1:-}" in
+        -h|--help) usage; exit 0 ;;
+        -*) usage >&2; exit 2 ;;
+    esac
+    save_vault_pass
+    get_repo || exit 0
+    set_git_identity
+    copy_ssh_keys "$@"
+    setup_ansible
+    add_remote
+    printf '\nDone.\n'
+}
+
+main "$@"
