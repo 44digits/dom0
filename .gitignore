@@ -3,3 +3,6 @@
 *.secrets
 *.remmina
 salt/vpn/files/tmp/
+
+# remove wallpapers from repo until organized
+wallpapers/

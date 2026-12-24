@@ -13,7 +13,7 @@ the `dev` qube (`/home/user/dev/dom0`) and copied into dom0 at `~/dom0`.
 | `dom0/etc/` | dom0 | Qubes policy and GUI config files |
 | `dom0/xfce/` | dom0 | XFCE setup scripts |
 | `dom0/third-party/` | dom0 | Scripts from elsewhere (source URL in each file) |
-| `wallpapers/` | dom0 | Desktop background images |
+| `wallpapers/` | dom0 | Desktop background images (gitignored until organized) |
 | `salt/` | dom0 → VMs | Salt formulas; copied to `/srv/user_salt` by `bootstrap/install` |
 | `salt/<formula>/files/` | VMs | Files a formula installs, including the VM utilities in `salt/utils/files/` |
 | `extras/` | elsewhere | Setup scripts for Raspberry Pi and Ubuntu, not used by Qubes |
