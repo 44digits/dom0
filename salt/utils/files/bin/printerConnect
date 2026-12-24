@@ -1,0 +1,108 @@
+#!/bin/bash
+#
+# printerConnect — run in a qube.
+#
+# Makes a temporary connection to the network printer through the printer
+# qube, the in-VM version of printer_connect() in dom0/bin/qube_launcher:
+#   1. installs cups-client if lp is missing
+#   2. points CUPS at 127.0.0.1:6310 in /etc/cups/client.conf
+#   3. runs qvm-connect-tcp 6310:printer:631 in the background
+# In an AppVM all of this is gone after the next reboot. Running it again
+# while connected changes nothing. Print afterwards with printBro or lp.
+#
+# Usage:
+#   printerConnect
+#
+set -euo pipefail
+
+readonly PRINTER_QUBE=printer
+readonly REMOTE_PORT=631
+readonly LOCAL_PORT=6310   # not 631, so a local cupsd can't clash
+readonly CLIENT_CONF=/etc/cups/client.conf
+readonly TUNNEL_LOG=/tmp/printerConnect.log
+
+usage() {
+    sed -n '3,14p' "$0" | sed 's/^# \{0,1\}//'
+}
+
+die() { echo "Error: $*" >&2; exit 1; }
+
+install_cups_client() {
+    if command -v lp >/dev/null && command -v lpstat >/dev/null; then
+        echo "cups-client: already installed"
+        return
+    fi
+    echo "cups-client: installing..."
+    if command -v apt-get >/dev/null; then
+        sudo apt-get install -y cups-client \
+            || die "apt-get failed (does this qube have a netvm?)"
+    elif command -v dnf >/dev/null; then
+        sudo dnf install -y cups-client \
+            || die "dnf failed (does this qube have a netvm?)"
+    else
+        die "no apt-get or dnf; install cups-client by hand"
+    fi
+}
+
+write_client_conf() {
+    local -r LINE="ServerName 127.0.0.1:$LOCAL_PORT"
+    if [[ -f "$CLIENT_CONF" ]] && [[ "$(cat "$CLIENT_CONF")" == "$LINE" ]]; then
+        echo "$CLIENT_CONF: already set"
+        return
+    fi
+    sudo mkdir -p "$(dirname "$CLIENT_CONF")"
+    echo "$LINE" | sudo tee "$CLIENT_CONF" >/dev/null
+    echo "$CLIENT_CONF: $LINE"
+}
+
+tunnel_listening() {
+    ss -ltnH "sport = :$LOCAL_PORT" | grep -q .
+}
+
+start_tunnel() {
+    if tunnel_listening; then
+        echo "tunnel: port $LOCAL_PORT already listening"
+        return
+    fi
+    command -v qvm-connect-tcp >/dev/null \
+        || die "qvm-connect-tcp not found (is this a Qubes qube?)"
+    echo "tunnel: qvm-connect-tcp $LOCAL_PORT:$PRINTER_QUBE:$REMOTE_PORT"
+    nohup qvm-connect-tcp "$LOCAL_PORT:$PRINTER_QUBE:$REMOTE_PORT" \
+        >"$TUNNEL_LOG" 2>&1 &
+    local i
+    for i in {1..10}; do
+        tunnel_listening && return
+        sleep 0.5
+    done
+    die "tunnel did not start; see $TUNNEL_LOG"
+}
+
+check_printer() {
+    # The first request starts the printer qube through qrexec if it is
+    # not running, so allow time for it to boot.
+    echo "printer: waiting for CUPS in the $PRINTER_QUBE qube..."
+    local i
+    for i in {1..30}; do
+        if lpstat -r 2>/dev/null | grep -q "is running"; then
+            echo "printer: connected"
+            lpstat -d 2>/dev/null || true
+            return
+        fi
+        sleep 2
+    done
+    die "no answer from CUPS in $PRINTER_QUBE; check the dom0 qubes.ConnectTCP policy"
+}
+
+main() {
+    case "${1:-}" in
+        -h|--help) usage; exit 0 ;;
+        "") ;;
+        *) usage >&2; exit 1 ;;
+    esac
+    install_cups_client
+    write_client_conf
+    start_tunnel
+    check_printer
+}
+
+main "$@"
