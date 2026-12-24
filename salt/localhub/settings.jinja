@@ -1,0 +1,23 @@
+{#
+  Settings for the localhub formula: the ansible-ctl qube that runs the
+  localhub Ansible project against the home network.
+  Imported by localhub.top and every localhub/*.sls file.
+#}
+{% set localhub = {
+    'base_template': 'debian-13-xfce',
+    'template': 'debian-13-xfce-ansible',
+    'appvm': 'ansible-ctl',
+    'label': 'purple',
+    'netvm': 'sys-firewall',
+    'memory': 400,
+    'maxmem': 2000,
+    'vcpus': 2,
+    'qrexec_timeout': 200,
+    'private_size': 21474836480,
+    'lan_cidr': '192.168.1.0/24',
+    'allowed_hosts': ['github.com', 'galaxy.ansible.com'],
+    'packages': ['ansible', 'ansible-lint', 'yamllint', 'git', 'rsync',
+                 'openssh-client', 'sqlite3'],
+    'home': '/home/user',
+    'user': 'user',
+} %}

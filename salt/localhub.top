@@ -1,0 +1,14 @@
+{% from 'localhub/settings.jinja' import localhub %}
+# localhub: the ansible-ctl qube that runs the localhub Ansible project.
+# Apply in this order (see salt/localhub/create.sls):
+#   sudo qubesctl top.enable localhub
+#   sudo qubesctl state.apply
+#   sudo qubesctl --skip-dom0 --targets={{ localhub.template }} state.apply
+#   sudo qubesctl --skip-dom0 --targets={{ localhub.appvm }} state.apply
+user:
+  dom0:
+    - localhub.create
+  {{ localhub.template }}:
+    - localhub.template
+  {{ localhub.appvm }}:
+    - localhub.appvm
