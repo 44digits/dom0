@@ -3,10 +3,23 @@
 #
 # Clones the GIS template and creates two AppVMs on it:
 #   gis-desktop  QGIS; localhost:{{ gis.pg_port }} reaches the database in gis-server;
-#                app menu set from desktop_menu
+#                app menu: the template's defaults plus desktop_menu
 #   gis-server   PostgreSQL/PostGIS (gis-postgres service flag)
 # then grows their private volumes and allows gis-desktop to reach
 # gis-server's PostgreSQL port over qrexec.
+
+{#
+  menu-items replaces the whole menu, so start from the template's own
+  default-menu-items (Firefox, terminal, ...) and add desktop_menu. On a first
+  build the template does not exist yet when this renders; the second dom0
+  apply listed in gis.top fills in its defaults.
+#}
+{% set feature = salt['cmd.run_all']('qvm-features ' ~ gis.template ~ ' default-menu-items',
+                                     python_shell=False, ignore_retcode=True) %}
+{% set menu = [] %}
+{% for item in (feature.stdout.split() if feature.retcode == 0 else []) + gis.desktop_menu %}
+{%   if item not in menu %}{% do menu.append(item) %}{% endif %}
+{% endfor %}
 
 {{ gis.template }}:
   qvm.clone:
@@ -33,7 +46,7 @@
 {%- if role == 'desktop' %}
     - features:
       - set:
-        - menu-items: {{ gis.desktop_menu | join(' ') }}
+        - menu-items: {{ menu | join(' ') }}
 {%- endif %}
     - require:
       - qvm: {{ gis.template }}
