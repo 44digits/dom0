@@ -1,0 +1,9 @@
+{% from 'gis/settings.jinja' import gis -%}
+# Managed by salt (gis.template). Started per connection by gis-pg-forward.socket.
+[Unit]
+Description=PostgreSQL connection to {{ gis.server }}
+
+[Service]
+ExecStart=/usr/bin/qrexec-client-vm {{ gis.server }} qubes.ConnectTCP+{{ gis.pg_port }}
+StandardInput=socket
+StandardOutput=inherit

@@ -1,0 +1,40 @@
+{#
+  Settings for the gis formula: one Debian GIS template and two AppVMs built
+  on it, gis-desktop (QGIS) and gis-server (PostgreSQL/PostGIS).
+  Imported by gis.top and every gis/*.sls file.
+#}
+{% set gis = {
+    'base_template': 'debian-13-xfce',
+    'template': 'debian-13-xfce-gis',
+    'desktop': 'gis-desktop',
+    'server': 'gis-server',
+    'label': 'yellow',
+    'netvm': 'sys-firewall',
+    'qrexec_timeout': 200,
+    'desktop_memory': 1024,
+    'desktop_maxmem': 8192,
+    'desktop_vcpus': 4,
+    'desktop_private_size': 42949672960,
+    'server_memory': 1024,
+    'server_maxmem': 4096,
+    'server_vcpus': 2,
+    'server_private_size': 42949672960,
+    'pg_version': 17,
+    'pg_port': 5432,
+    'db_name': 'gis',
+    'db_user': 'user',
+    'packages': ['qgis', 'python3-qgis', 'gdal-bin', 'python3-gdal',
+                 'docker.io', 'docker-compose',
+                 'postgresql', 'postgresql-17-postgis-3', 'postgis',
+                 'python3', 'python3-pip', 'python3-venv', 'python3-dev',
+                 'vim-gtk3', 'nemo', 'curl', 'ca-certificates', 'git'],
+    'uv_version': '',
+    'updates_proxy': 'http://127.0.0.1:8082',
+    'home': '/home/user',
+    'user': 'user',
+} %}
+{#
+  pg_version must match the postgresql-NN-postgis-3 package (Debian 13: 17).
+  uv_version: '' installs the latest release; set e.g. '0.9.5' to pin one.
+  Private sizes are in bytes (40 GiB); they only ever grow.
+#}

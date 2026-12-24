@@ -1,0 +1,15 @@
+{% from 'gis/settings.jinja' import gis -%}
+# Managed by salt (gis.template).
+# Forwards localhost:{{ gis.pg_port }} to PostgreSQL in {{ gis.server }} over qrexec
+# (qubes.ConnectTCP, allowed by /etc/qubes/policy.d/30-gis.policy in dom0).
+# Active only in qubes with: qvm-service <qube> gis-pg-forward on
+[Unit]
+Description=Forward localhost:{{ gis.pg_port }} to PostgreSQL in {{ gis.server }}
+ConditionPathExists=/var/run/qubes-service/gis-pg-forward
+
+[Socket]
+ListenStream=127.0.0.1:{{ gis.pg_port }}
+Accept=true
+
+[Install]
+WantedBy=sockets.target

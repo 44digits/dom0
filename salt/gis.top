@@ -1,0 +1,18 @@
+{% from 'gis/settings.jinja' import gis %}
+# gis: the GIS template and the gis-desktop and gis-server qubes.
+# Apply in this order (see salt/gis/create.sls and salt/gis/server.sls):
+#   sudo qubesctl top.enable gis
+#   sudo qubesctl state.apply
+#   sudo qubesctl --skip-dom0 --targets={{ gis.template }} state.apply
+#   sudo qubesctl --skip-dom0 --targets={{ gis.desktop }},{{ gis.server }} state.apply
+#   qvm-shutdown --wait {{ gis.desktop }} {{ gis.server }}
+#   sudo qubesctl --skip-dom0 --targets={{ gis.server }} state.apply
+user:
+  dom0:
+    - gis.create
+  {{ gis.template }}:
+    - gis.template
+  {{ gis.desktop }}:
+    - gis.desktop
+  {{ gis.server }}:
+    - gis.server
