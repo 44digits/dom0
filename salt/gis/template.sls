@@ -52,12 +52,18 @@ gis-docker:
   file.managed:
     - source: salt://gis/files/gis-pg-forward.socket
     - template: jinja
+    - context:
+        server: {{ gis.server }}
+        pg_port: {{ gis.pg_port }}
     - mode: '0644'
 
 /etc/systemd/system/gis-pg-forward@.service:
   file.managed:
     - source: salt://gis/files/gis-pg-forward@.service
     - template: jinja
+    - context:
+        server: {{ gis.server }}
+        pg_port: {{ gis.pg_port }}
     - mode: '0644'
 
 gis-systemd-reload:
