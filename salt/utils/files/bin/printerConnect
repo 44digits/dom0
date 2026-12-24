@@ -1,6 +1,7 @@
 #!/bin/bash
 #
 # printerConnect — run in a qube.
+# 2026.12.24
 #
 # Makes a temporary connection to the network printer through the printer
 # qube, the in-VM version of printer_connect() in dom0/bin/qube_launcher:
@@ -22,7 +23,7 @@ readonly CLIENT_CONF=/etc/cups/client.conf
 readonly TUNNEL_LOG=/tmp/printerConnect.log
 
 usage() {
-    sed -n '3,14p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '3,15p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 die() { echo "Error: $*" >&2; exit 1; }
