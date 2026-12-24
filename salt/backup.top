@@ -1,14 +1,16 @@
-{% from 'backup/settings.jinja' import backup %}
 # backup: the backup qube used by qube_backup and qube_dom0backup.
 # Apply in this order (see salt/backup/create.sls):
 #   sudo qubesctl top.enable backup
 #   sudo qubesctl state.apply
-#   sudo qubesctl --skip-dom0 --targets={{ backup.template }} state.apply
-#   sudo qubesctl --skip-dom0 --targets={{ backup.appvm }} state.apply
+#   sudo qubesctl --skip-dom0 --targets=debian-13-xfce-backup state.apply
+#   sudo qubesctl --skip-dom0 --targets=backup state.apply
+# Qube names are written out here: qubesctl renders top files without the
+# user file environment, so they cannot import backup/settings.jinja. Keep
+# them in step with that file.
 user:
   dom0:
     - backup.create
-  {{ backup.template }}:
+  debian-13-xfce-backup:
     - backup.template
-  {{ backup.appvm }}:
+  backup:
     - backup.appvm

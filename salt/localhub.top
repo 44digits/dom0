@@ -1,14 +1,16 @@
-{% from 'localhub/settings.jinja' import localhub %}
 # localhub: the ansible-ctl qube that runs the localhub Ansible project.
 # Apply in this order (see salt/localhub/create.sls):
 #   sudo qubesctl top.enable localhub
 #   sudo qubesctl state.apply
-#   sudo qubesctl --skip-dom0 --targets={{ localhub.template }} state.apply
-#   sudo qubesctl --skip-dom0 --targets={{ localhub.appvm }} state.apply
+#   sudo qubesctl --skip-dom0 --targets=debian-13-xfce-ansible state.apply
+#   sudo qubesctl --skip-dom0 --targets=ansible-ctl state.apply
+# Qube names are written out here: qubesctl renders top files without the
+# user file environment, so they cannot import localhub/settings.jinja. Keep
+# them in step with that file.
 user:
   dom0:
     - localhub.create
-  {{ localhub.template }}:
+  debian-13-xfce-ansible:
     - localhub.template
-  {{ localhub.appvm }}:
+  ansible-ctl:
     - localhub.appvm
