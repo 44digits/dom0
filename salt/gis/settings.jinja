@@ -15,6 +15,7 @@
     'desktop_maxmem': 8192,
     'desktop_vcpus': 4,
     'desktop_private_size': 42949672960,
+    'desktop_menu': ['nemo.desktop', 'org.qgis.qgis.desktop'],
     'server_memory': 1024,
     'server_maxmem': 4096,
     'server_vcpus': 2,
@@ -36,5 +37,8 @@
 {#
   pg_version must match the postgresql-NN-postgis-3 package (Debian 13: 17).
   uv_version: '' installs the latest release; set e.g. '0.9.5' to pin one.
+  desktop_menu: .desktop files from the template shown in gis-desktop's app
+  menu (list them with: qvm-appmenus --get-available
+  --i-understand-format-is-unstable debian-13-xfce-gis).
   Private sizes are in bytes (40 GiB); they only ever grow.
 #}

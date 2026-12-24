@@ -2,7 +2,8 @@
 # gis.create — runs in dom0.
 #
 # Clones the GIS template and creates two AppVMs on it:
-#   gis-desktop  QGIS; localhost:{{ gis.pg_port }} reaches the database in gis-server
+#   gis-desktop  QGIS; localhost:{{ gis.pg_port }} reaches the database in gis-server;
+#                app menu set from desktop_menu
 #   gis-server   PostgreSQL/PostGIS (gis-postgres service flag)
 # then grows their private volumes and allows gis-desktop to reach
 # gis-server's PostgreSQL port over qrexec.
@@ -29,6 +30,11 @@
     - service:
       - enable:
         - {{ 'gis-pg-forward' if role == 'desktop' else 'gis-postgres' }}
+{%- if role == 'desktop' %}
+    - features:
+      - set:
+        - menu-items: {{ gis.desktop_menu | join(' ') }}
+{%- endif %}
     - require:
       - qvm: {{ gis.template }}
 
@@ -48,3 +54,15 @@
     - contents: |
         # Managed by salt (gis.create)
         qubes.ConnectTCP  +{{ gis.pg_port }}  {{ gis.desktop }}  {{ gis.server }}  allow
+
+# App menu entries live in the dom0 user's home, so qvm-appmenus runs as each
+# member of the qubes group. dom0 only knows the template's apps once the
+# template state has run: on a first build, run state.apply again after it.
+{{ gis.desktop }}-appmenus:
+  cmd.run:
+    - name: |
+        for u in $(getent group qubes | cut -d: -f4 | tr , ' '); do
+          runuser -u "$u" -- qvm-appmenus --update --force {{ gis.desktop }}
+        done
+    - onchanges:
+      - qvm: {{ gis.desktop }}

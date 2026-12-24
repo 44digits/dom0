@@ -3,6 +3,7 @@
 #   sudo qubesctl top.enable gis
 #   sudo qubesctl state.apply
 #   sudo qubesctl --skip-dom0 --targets=debian-13-xfce-gis state.apply
+#   sudo qubesctl state.apply      (first build only: fills gis-desktop's app menu)
 #   sudo qubesctl --skip-dom0 --targets=gis-desktop,gis-server state.apply
 #   qvm-shutdown --wait gis-desktop gis-server
 #   sudo qubesctl --skip-dom0 --targets=gis-server state.apply
