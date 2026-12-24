@@ -1,7 +1,10 @@
 # dom0
 
-Helper scripts and config for my QubesOS installation. The repo is edited in
-the `dev` qube (`/home/user/dev/dom0`) and copied into dom0 at `~/dom0`.
+My QubesOS setup: admin scripts and config that run in dom0, and Salt states
+that set up the templates and qubes.
+
+The repo is edited in the `dev` qube (`/home/user/dev/dom0`) and copied into
+dom0 at `~/dom0`.
 
 ## Layout
 
