@@ -12,7 +12,7 @@ set -Eeuo pipefail
 source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../lib/qubes_functions"
 
 declare -ra QVM_RUN_OPTS=(-p --color-stderr=37)
-declare -r BACKUP_VM="back2"
+declare -r BACKUP_VM="backup"
 declare -r BACKUP_MOUNT="/home/user/mount/backblaze"
 declare -r BACKUP_SUBDIR="angoor-backup/bak/qubes"  # relative to the B2 remote
 declare -r BACKUP_DEST="${BACKUP_MOUNT}/${BACKUP_SUBDIR}"
@@ -21,7 +21,7 @@ declare -r TUNNEL_PIDFILE="/tmp/qube_backup_tunnel.pid"
 declare -r SSH_OPTS="-p 2222 -T -x -c aes128-gcm@openssh.com -o Compression=no -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR"
 declare -r LOG_FILE="/tmp/qube_backup-$(date +%Y%m%d-%H%M%S).log"
 declare -r RCLONE_RC="rclone rc"
-declare -r RCLONE_LOG="/tmp/rclone-bb01.log"     # written by mount-backup in back2
+declare -r RCLONE_LOG="/tmp/rclone-bb01.log"     # written by mount-backup in the backup qube
 declare -r UPLOAD_TIMEOUT=$((6 * 3600))           # max wait for one qube's uploads
 declare -r UPLOAD_ERROR_TIMEOUT=300               # give up when only failing uploads are left this long
 declare -r REFRESH_TIMEOUT=$((30 * 60))           # max wait for one qube's directory listing
@@ -518,7 +518,7 @@ main() {
         notify "-- ${VM}: finished rsync in $((SECONDS - VM_START))s"
 
         # Upload this qube's files before starting the next one, so the
-        # cache in back2 only ever holds one qube's changes.
+        # cache in the backup qube only ever holds one qube's changes.
         if ! backup_wait "$VM"; then
             RESULTS[-1]="${VM}: FAILED, uploads not confirmed ($((SECONDS - VM_START))s)"
             [[ " ${FAILED[*]} " == *" ${VM} "* ]] || FAILED+=("$VM")

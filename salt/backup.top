@@ -1,3 +1,14 @@
+{% from 'backup/settings.jinja' import backup %}
+# backup: the backup qube used by qube_backup and qube_dom0backup.
+# Apply in this order (see salt/backup/create.sls):
+#   sudo qubesctl top.enable backup
+#   sudo qubesctl state.apply
+#   sudo qubesctl --skip-dom0 --targets={{ backup.template }} state.apply
+#   sudo qubesctl --skip-dom0 --targets={{ backup.appvm }} state.apply
 user:
-  back2:
-    - backup
+  dom0:
+    - backup.create
+  {{ backup.template }}:
+    - backup.template
+  {{ backup.appvm }}:
+    - backup.appvm

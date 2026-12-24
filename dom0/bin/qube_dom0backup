@@ -1,6 +1,6 @@
 #!/bin/bash
 
-declare BACKUPQUBE="back2"
+declare BACKUPQUBE="backup"
 
 echo "Backing up dom0 admin scripts"
 qvm-run --pass-io --user user $BACKUPQUBE "rm -rf /home/user/QubesIncoming/dom0/"

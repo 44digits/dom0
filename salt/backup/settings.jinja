@@ -1,0 +1,20 @@
+{#
+  Settings for the backup formula: the backup qube that qube_backup and
+  qube_dom0backup write to (rclone mount of Backblaze B2, reached over ssh).
+  Imported by backup.top and every backup/*.sls file.
+#}
+{% set backup = {
+    'base_template': 'debian-13-xfce',
+    'template': 'debian-13-xfce-backup',
+    'appvm': 'backup',
+    'label': 'black',
+    'netvm': 'sys-firewall',
+    'memory': 400,
+    'maxmem': 2000,
+    'vcpus': 2,
+    'qrexec_timeout': 200,
+    'private_size': 21474836480,
+    'packages': ['rclone', 'fuse3', 'openssh-server', 'rsync'],
+    'home': '/home/user',
+    'user': 'user',
+} %}

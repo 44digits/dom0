@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Mount Backblaze B2 (rclone remote BB01:) with a VFS write cache.
 #
-# Runs in back2 as /home/user/bin/mount-backup. Returns once the mount is up.
+# Runs in the backup qube as /home/user/bin/mount-backup. Returns once the mount is up.
 # qube_backup loads each qube's directory tree into the cache (vfs/refresh)
 # just before backing that qube up.
 set -euo pipefail

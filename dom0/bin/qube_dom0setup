@@ -113,7 +113,7 @@ echo "== Networking policy setup =="
 declare _NETWORKPOLICY=/etc/qubes/policy.d/30-user-networking.policy
 
 echo "qubes.ConnectTCP  *  @anyvm  printer  allow  target=printer" >> $_NETWORKPOLICY
-echo "qubes.ConnectTCP  *  @anyvm  back2  allow  target=back2" >> $_NETWORKPOLICY
+echo "qubes.ConnectTCP  *  @anyvm  backup  allow  target=backup" >> $_NETWORKPOLICY
 
 
 #echo "== Background setup =="

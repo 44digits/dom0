@@ -28,7 +28,7 @@ work from PATH or through a symlink.
 
 | Formula | Target | Status |
 | --- | --- | --- |
-| `backup` | back2 (`backup.top`) | Installs `mount-backup` |
+| `backup` | dom0, debian-13-xfce-backup, backup (`backup.top`) | Creates the backup qube: template with rclone, fuse3 and sshd; installs `mount-backup` |
 | `utils` | AppVMs (no top file yet) | Installs VM utilities into `/usr/local` |
 | `localhub` | dom0, debian-13-xfce-ansible, ansible-ctl (`localhub.top`) | Creates the ansible-ctl qube for the localhub Ansible project: template packages, firewall, SSH key, Vault password |
 | `congy`, `dotfiles`, `email`, `firefox`, `nemo`, `printer`, `vineland`, `vpn` | — | `files/` only; `init.sls` still to write |
@@ -56,12 +56,22 @@ bash ~/sync-from-dev --all && rm ~/sync-from-dev
 ```
 
 After that, `~/dom0/bootstrap/sync-from-dev` picks up the day's changes, and
-`install` refreshes `/srv/user_salt`. To apply a formula:
+`install` refreshes `/srv/user_salt`. To apply a formula, enable its top file,
+then apply dom0 first (creates the qubes), the template next, and the AppVM
+last:
 
 ```bash
 sudo qubesctl top.enable backup
 ```
 
 ```bash
-sudo qubesctl --skip-dom0 --targets=back2 state.apply
+sudo qubesctl state.apply
+```
+
+```bash
+sudo qubesctl --skip-dom0 --targets=debian-13-xfce-backup state.apply
+```
+
+```bash
+sudo qubesctl --skip-dom0 --targets=backup state.apply
 ```

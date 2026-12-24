@@ -13,14 +13,16 @@
 #
 # After install, enable a formula's top file and apply it, for example:
 #   sudo qubesctl top.enable backup
-#   sudo qubesctl --skip-dom0 --targets=back2 state.apply
+#   sudo qubesctl state.apply
+#   sudo qubesctl --skip-dom0 --targets=debian-13-xfce-backup state.apply
+#   sudo qubesctl --skip-dom0 --targets=backup state.apply
 #
 set -euo pipefail
 
 declare -r SALT_DEST="/srv/user_salt"
 
 usage() {
-    sed -n '3,17p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '3,19p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 die() { echo "Error: $*" >&2; exit 1; }
