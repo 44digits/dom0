@@ -4,13 +4,17 @@
               ~ '/uv-x86_64-unknown-linux-gnu.tar.gz' %}
 # gis.template — runs in the template (debian-13-xfce-gis).
 #
-# QGIS, GDAL, Docker, PostgreSQL + PostGIS, Python 3, uv, gvim and nemo.
+# QGIS, GDAL, Docker, PostgreSQL + PostGIS, Python 3, uv, gvim and nemo (with
+# the Copy/Move to VM actions).
 #
 # Both AppVMs share this template, so services that only one of them should
 # run are gated on a Qubes service flag (set by gis.create in dom0):
 #   gis-postgres    PostgreSQL starts only in gis-server
 #   gis-pg-forward  localhost:{{ gis.pg_port }} in gis-desktop is forwarded to gis-server
 #                   over qrexec (qubes.ConnectTCP), no firewall rules needed
+
+include:
+  - nemo
 
 gis-packages:
   pkg.installed:

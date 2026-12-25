@@ -33,7 +33,8 @@ work from PATH or through a symlink.
 | `localhub` | dom0, debian-13-xfce-ansible, ansible-ctl (`localhub.top`) | Creates the ansible-ctl qube for the localhub Ansible project: template packages, firewall, SSH key, Vault password, `~/bin/firstRun` setup script |
 | `gis` | dom0, debian-13-xfce-gis, gis-desktop, gis-server (`gis.top`) | Creates the GIS template (QGIS, GDAL, Docker, PostgreSQL/PostGIS, Python 3, uv, gvim, nemo) and two qubes: gis-server runs PostgreSQL with a `gis` PostGIS database, gis-desktop reaches it at `localhost:5432` over qrexec; both get the vim dotfiles. Replaces `dom0/bin/qube_make_gis` |
 | `dotfiles` | AppVMs (via `gis`) | `dotfiles.vim` installs `~/.vimrc` and `~/.gvimrc` |
-| `congy`, `email`, `firefox`, `nemo`, `printer`, `vpn` | — | `files/` only; `init.sls` still to write |
+| `nemo` | Templates with nemo installed (via `gis`) | Adds the "Copy to VM" and "Move to VM" actions to nemo's right-click menu; not a qube of its own |
+| `congy`, `email`, `firefox`, `printer`, `vpn` | — | `files/` only; `init.sls` still to write |
 
 ## Secrets
 
