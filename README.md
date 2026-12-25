@@ -35,7 +35,7 @@ work from PATH or through a symlink.
 | `dotfiles.vim` | AppVMs with vim or gvim (via `gis`) | Shared state, not a qube: installs `~/.vimrc` and `~/.gvimrc` |
 | `dotfiles.tmux` | AppVMs with tmux (not included anywhere yet) | Shared state, not a qube: installs `~/.tmux.conf`. `_screenrc` is kept in `salt/dotfiles/files/` but no state uses it yet |
 | `nemo` | Templates with nemo installed (via `gis`) | Adds the "Copy to VM" and "Move to VM" actions to nemo's right-click menu; not a qube of its own |
-| `congy`, `printer`, `vpn` | — | `files/` only; `init.sls` still to write |
+| `printer`, `vpn` | — | `files/` only; `init.sls` still to write |
 
 ## Secrets
 
