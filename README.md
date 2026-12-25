@@ -19,7 +19,6 @@ dom0 at `~/dom0`.
 | `wallpapers/` | dom0 | Desktop background images (gitignored until organized) |
 | `salt/` | dom0 → VMs | Salt formulas; copied to `/srv/user_salt` by `bootstrap/install` |
 | `salt/<formula>/files/` | VMs | Files a formula installs, including the VM utilities in `salt/utils/files/` |
-| `extras/` | elsewhere | Setup scripts for Raspberry Pi and Ubuntu, not used by Qubes |
 
 Scripts in `dom0/bin` find `dom0/lib` relative to their own location, so they
 work from PATH or through a symlink.
