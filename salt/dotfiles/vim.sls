@@ -1,10 +1,11 @@
 {% set home = '/home/user' %}
 {% set user = 'user' %}
-# dotfiles.vim — runs in an AppVM.
+# dotfiles.vim — runs in an AppVM that has vim or gvim installed.
 #
-# Installs ~/.vimrc and ~/.gvimrc from salt/dotfiles/files. /home is
-# persistent in an AppVM; the files are kept in step with this repo, so edit
-# them here, not in the qube.
+# Not a qube of its own: shared vim/gvim config, included from the state of
+# each qube that wants it (see gis.desktop). Installs ~/.vimrc and ~/.gvimrc
+# from salt/dotfiles/files. /home is persistent in an AppVM; the files are
+# kept in step with this repo, so edit them here, not in the qube.
 
 {% for name in ['vimrc', 'gvimrc'] %}
 {{ home }}/.{{ name }}:
