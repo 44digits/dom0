@@ -6,3 +6,6 @@ salt/vpn/files/tmp/
 
 # remove wallpapers from repo until organized
 wallpapers/
+
+# old files set aside from the new salt setup: do not use
+_review/
