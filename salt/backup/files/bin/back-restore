@@ -1,0 +1,144 @@
+#!/bin/bash
+#
+# back-restore
+#
+# Restores the backup qube's own /home/user from Backblaze B2, where back-sync
+# saved it. Runs in the backup qube.
+#
+# Usage: back-restore [--dry-run|-n] [--yes|-y] [--help|-h]
+#   -n, --dry-run   show what would be restored, change nothing
+#   -y, --yes       do not ask before starting
+#   -h, --help      show this help
+#
+# - Files that differ from the backup are overwritten, even if the local copy
+#   is newer. Files that are only in the qube are kept.
+# - Not restored: ~/.cache and ~/mount (back-sync skips them), rclone.conf
+#   (this script needs a working one first), and the scripts in ~/bin that
+#   salt installs (the backup may hold older versions).
+# - back-sync does not save permissions, symlinks or empty folders. Restored
+#   files are readable by their owner only, and scripts in ~/bin are made
+#   executable. Set other permissions by hand.
+#
+# Requires: rclone, with the remote BB01: in ~/.config/rclone/rclone.conf
+#
+# Date: 2026.12.27
+#
+
+set -euo pipefail
+
+# Must match back-sync.
+declare -r BACKUP_SRC="BB01:angoor-backup/bak/qubes/backup"
+declare -r RESTORE_DEST="${HOME}"
+
+# Paths are relative to the home folder. Keep the ~/bin names in step with
+# salt/backup/files/bin in the dom0 repo.
+declare -ra EXCLUDES=(
+    --exclude "/.cache/**"
+    --exclude "/mount/**"
+    --exclude "/.config/rclone/rclone.conf"
+    --exclude "/bin/{back-restore,back-sync,md127-copy,md127_mount,mount-backup,mounts3,s3-copy}"
+)
+
+declare -a DRY_RUN=()
+declare -i ASSUME_YES=0
+
+usage() {
+    sed -n '3,/^# Date:/p' "$0" | sed 's/^# \{0,1\}//'
+}
+
+die() {
+    printf 'ERROR: %s\n' "$*" >&2
+    exit 1
+}
+
+parse_args() {
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            -n|--dry-run) DRY_RUN=(--dry-run) ;;
+            -y|--yes) ASSUME_YES=1 ;;
+            -h|--help)
+                usage
+                exit 0
+                ;;
+            *)
+                printf 'Unknown argument: %s\n' "$1" >&2
+                usage >&2
+                exit 2
+                ;;
+        esac
+        shift
+    done
+}
+
+confirm() {
+    local REPLY=""
+
+    if [[ ${#DRY_RUN[@]} -gt 0 ]] || ((ASSUME_YES)); then
+        return 0
+    fi
+
+    printf 'Restore %s from %s\n' "${RESTORE_DEST}" "${BACKUP_SRC}" >&2
+    printf 'Files that differ are overwritten, even if they are newer than the backup.\n' >&2
+    read -r -p 'Continue? [y/N] ' REPLY || true
+    if [[ ! "${REPLY}" =~ ^[Yy]([Ee][Ss])?$ ]]; then
+        printf 'Cancelled; nothing was restored\n' >&2
+        exit 1
+    fi
+}
+
+# B2 does not store permissions. ssh and gpg need private folders, and scripts
+# need their executable bit back.
+fix_permissions() {
+    local DIR
+    local FILE
+
+    for DIR in "${RESTORE_DEST}/.ssh" "${RESTORE_DEST}/.gnupg"; do
+        if [[ -d "${DIR}" ]]; then
+            chmod -R go= "${DIR}"
+        fi
+    done
+
+    for FILE in "${RESTORE_DEST}"/bin/*; do
+        if [[ -f "${FILE}" && "$(head -c 2 "${FILE}" | tr -d '\0')" == '#!' ]]; then
+            chmod u+x "${FILE}"
+        fi
+    done
+}
+
+main() {
+    local -i RC=0
+
+    parse_args "$@"
+
+    [[ "${EUID}" -ne 0 ]] || die "run this as user, not root"
+    command -v rclone >/dev/null || die "rclone not found"
+    confirm
+
+    # New files are private from the start, so keys are never exposed.
+    umask 077
+
+    echo "Restore for backup..."
+    echo
+
+    # copy, not sync: sync would delete local files that are not in the backup.
+    rclone copy "${BACKUP_SRC}" "${RESTORE_DEST}" \
+        ${DRY_RUN[@]+"${DRY_RUN[@]}"} \
+        "${EXCLUDES[@]}" \
+        --checkers 16 \
+        --fast-list \
+        --progress \
+        --transfers 16 || RC=$?
+
+    # Also after a partly failed copy: some files were still restored.
+    if [[ ${#DRY_RUN[@]} -eq 0 ]]; then
+        fix_permissions
+    fi
+
+    if ((RC != 0)); then
+        die "rclone failed with exit code ${RC}; run back-restore again to continue"
+    fi
+
+    echo "...Done"
+}
+
+main "$@"
