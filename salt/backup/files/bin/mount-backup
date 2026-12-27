@@ -10,6 +10,9 @@ declare -r SRC="BB01:"
 declare -r MNT="$HOME/mount/backblaze"
 declare -r CACHE_DIR="$HOME/.cache/rclone"       # needs room for the cache plus the largest changed qube
 declare -r LOG="/tmp/rclone-bb01.log"            # in /tmp so it is cleared on reboot
+declare -r MOUNT_TIMEOUT=60                      # seconds to wait for the mount
+declare RCLONE_PID
+declare -i WAITED
 
 mkdir -p "$MNT" "$CACHE_DIR"
 
@@ -18,8 +21,10 @@ if mountpoint -q "$MNT"; then
     exit 0
 fi
 
-rclone mount "$SRC" "$MNT" \
-    --daemon \
+# Not --daemon: with --rc, the first rclone process opens the rc port and the
+# daemon it starts then fails with "address already in use". setsid keeps the
+# mount running after this script or its terminal closes.
+setsid nohup rclone mount "$SRC" "$MNT" \
     --cache-dir "$CACHE_DIR" \
     --vfs-cache-mode writes \
     --vfs-cache-max-size 6G \
@@ -41,5 +46,22 @@ rclone mount "$SRC" "$MNT" \
     --rc-addr 127.0.0.1:5572 \
     --rc-no-auth \
     --log-file "$LOG" \
-    --log-level NOTICE
+    --log-level NOTICE \
+    </dev/null >>"$LOG" 2>&1 &
+RCLONE_PID=$!
 
+for ((WAITED = 0; WAITED < MOUNT_TIMEOUT; WAITED++)); do
+    if mountpoint -q "$MNT"; then
+        exit 0
+    fi
+    if ! kill -0 "$RCLONE_PID" 2>/dev/null; then
+        echo "ERROR: rclone stopped before $MNT was mounted; last lines of $LOG:" >&2
+        tail -n 5 "$LOG" >&2
+        exit 1
+    fi
+    sleep 1
+done
+
+echo "ERROR: $MNT was not mounted within ${MOUNT_TIMEOUT} seconds; see $LOG" >&2
+kill "$RCLONE_PID" 2>/dev/null || true
+exit 1
