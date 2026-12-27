@@ -59,22 +59,197 @@ bash ~/sync-from-dev --all && rm ~/sync-from-dev
 ```
 
 After that, `~/dom0/bootstrap/sync-from-dev` picks up the day's changes, and
-`install` refreshes `/srv/user_salt`. To apply a formula, enable its top file,
-then apply dom0 first (creates the qubes), the template next, and the AppVM
-last:
+`install` refreshes `/srv/user_salt`.
+
+The formulas clone the base templates `debian-13-xfce` and `fedora-43-xfce`,
+so both must be installed first.
+
+`sudo qubesctl state.apply` on its own applies the dom0 part of every enabled
+formula, not only the one you are working on. The `--targets` commands touch
+only the qubes they name.
+
+### Create all templates and AppVMs
+
+If a `work` qube already exists, shut it down first: it is kept, with its data,
+and moved to the new template.
+
+Enable every formula, then create the templates and qubes from dom0:
 
 ```bash
 sudo qubesctl top.enable backup
-```
-
-```bash
+sudo qubesctl top.enable gis
+sudo qubesctl top.enable localhub
+sudo qubesctl top.enable work
 sudo qubesctl state.apply
 ```
 
-```bash
-sudo qubesctl --skip-dom0 --targets=fedora-43-xfce-backup state.apply
-```
+Set up the templates and shut them down, so the AppVMs start with the result:
 
 ```bash
+sudo qubesctl --skip-dom0 --targets=fedora-43-xfce-backup,debian-13-xfce-gis,debian-13-xfce-ansible,debian-13-xfce-work state.apply
+qvm-shutdown --wait fedora-43-xfce-backup debian-13-xfce-gis debian-13-xfce-ansible debian-13-xfce-work
+```
+
+Apply dom0 again to fill in gis-desktop's app menu, then set up the AppVMs
+(`work` has no AppVM state):
+
+```bash
+sudo qubesctl state.apply
+sudo qubesctl --skip-dom0 --targets=backup,gis-desktop,gis-server,ansible-ctl state.apply
+```
+
+Restart the GIS qubes and apply gis-server again to create its database:
+
+```bash
+qvm-shutdown --wait gis-desktop gis-server
+sudo qubesctl --skip-dom0 --targets=gis-server state.apply
+```
+
+Then do the manual steps under [backup](#backup), [gis](#gis) and
+[localhub](#localhub).
+
+### Update all templates and AppVMs
+
+Copy the latest formulas into dom0:
+
+```bash
+~/dom0/bootstrap/sync-from-dev --all
+~/dom0/bootstrap/install
+```
+
+Apply them to dom0, the templates and the AppVMs:
+
+```bash
+sudo qubesctl state.apply
+sudo qubesctl --skip-dom0 --targets=fedora-43-xfce-backup,debian-13-xfce-gis,debian-13-xfce-ansible,debian-13-xfce-work state.apply
+sudo qubesctl --skip-dom0 --targets=backup,gis-desktop,gis-server,ansible-ctl state.apply
+```
+
+The formulas install missing packages but do not upgrade installed ones. To
+upgrade the packages, use the Qubes Update tool or:
+
+```bash
+sudo qubes-vm-update --targets=fedora-43-xfce-backup,debian-13-xfce-gis,debian-13-xfce-ansible,debian-13-xfce-work
+```
+
+Restart running AppVMs to pick up template changes.
+
+The **Update** steps below assume `sync-from-dev` and `install` have been run.
+
+### backup
+
+Template `fedora-43-xfce-backup`, AppVM `backup`.
+
+**Create**
+
+```bash
+sudo qubesctl top.enable backup
+sudo qubesctl state.apply
+sudo qubesctl --skip-dom0 --targets=fedora-43-xfce-backup state.apply
+qvm-shutdown --wait fedora-43-xfce-backup
 sudo qubesctl --skip-dom0 --targets=backup state.apply
 ```
+
+By hand: set up the rclone remotes `BB01:` and `S3:` in
+`~/.config/rclone/rclone.conf` in `backup`. They hold credentials, so salt does
+not install them.
+
+**Update**
+
+```bash
+sudo qubesctl state.apply
+sudo qubesctl --skip-dom0 --targets=fedora-43-xfce-backup state.apply
+sudo qubesctl --skip-dom0 --targets=backup state.apply
+sudo qubes-vm-update --targets=fedora-43-xfce-backup
+```
+
+### gis
+
+Template `debian-13-xfce-gis`, AppVMs `gis-desktop` and `gis-server`.
+
+**Create**
+
+The second dom0 apply fills in gis-desktop's app menu. The restart turns on
+gis-server's persistent PostgreSQL folders, and the last apply creates the
+database.
+
+```bash
+sudo qubesctl top.enable gis
+sudo qubesctl state.apply
+sudo qubesctl --skip-dom0 --targets=debian-13-xfce-gis state.apply
+qvm-shutdown --wait debian-13-xfce-gis
+sudo qubesctl state.apply
+sudo qubesctl --skip-dom0 --targets=gis-desktop,gis-server state.apply
+qvm-shutdown --wait gis-desktop gis-server
+sudo qubesctl --skip-dom0 --targets=gis-server state.apply
+```
+
+By hand: to reach the database from `gis-desktop`, copy the password from
+`~/.config/gis/db-password` in `gis-server` into `~/.pgpass` in `gis-desktop`
+(`chmod 600`), as `localhost:5432:gis:user:<password>`.
+
+**Update**
+
+```bash
+sudo qubesctl state.apply
+sudo qubesctl --skip-dom0 --targets=debian-13-xfce-gis state.apply
+sudo qubesctl --skip-dom0 --targets=gis-desktop,gis-server state.apply
+sudo qubes-vm-update --targets=debian-13-xfce-gis
+```
+
+uv is not a Debian package, so `qubes-vm-update` does not upgrade it. To upgrade
+it, run `sudo rm -rf /opt/uv` in the template and apply the template again.
+
+### localhub
+
+Template `debian-13-xfce-ansible`, AppVM `ansible-ctl`.
+
+**Create**
+
+```bash
+sudo qubesctl top.enable localhub
+sudo qubesctl state.apply
+sudo qubesctl --skip-dom0 --targets=debian-13-xfce-ansible state.apply
+qvm-shutdown --wait debian-13-xfce-ansible
+sudo qubesctl --skip-dom0 --targets=ansible-ctl state.apply
+```
+
+By hand: run `~/bin/firstRun` in `ansible-ctl`. It shows the Vault password to
+save, brings in the localhub repo and copies the SSH key to the hosts.
+
+**Update**
+
+```bash
+sudo qubesctl state.apply
+sudo qubesctl --skip-dom0 --targets=debian-13-xfce-ansible state.apply
+sudo qubesctl --skip-dom0 --targets=ansible-ctl state.apply
+sudo qubes-vm-update --targets=debian-13-xfce-ansible
+```
+
+### work
+
+Template `debian-13-xfce-work`, AppVM `work`. The AppVM has no state of its own.
+
+**Create**
+
+If a `work` qube already exists, shut it down first: it is kept, with its data,
+and moved to the new template.
+
+```bash
+sudo qubesctl top.enable work
+sudo qubesctl state.apply
+sudo qubesctl --skip-dom0 --targets=debian-13-xfce-work state.apply
+qvm-shutdown --wait debian-13-xfce-work
+```
+
+**Update**
+
+```bash
+sudo qubesctl state.apply
+sudo qubesctl --skip-dom0 --targets=debian-13-xfce-work state.apply
+sudo qubes-vm-update --targets=debian-13-xfce-work
+```
+
+Claude Desktop upgrades with the template. WorkFlowy does not: change
+`workflowy_version` and `workflowy_sha256` in `salt/work/settings.jinja`, then
+apply the template again.
