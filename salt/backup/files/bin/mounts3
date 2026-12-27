@@ -1,0 +1,20 @@
+#!/bin/bash
+
+# mount remote s3
+
+declare _BB=S3
+declare _MOUNTPOINT=/home/user/mount/s3
+
+
+rclone mount $_BB: $_MOUNTPOINT \
+  --buffer-size 16M \
+  --dir-cache-time 72h \
+  --metadata \
+  --s3-chunk-size 16M \
+  --s3-upload-concurrency 4 \
+  --vfs-cache-max-age 72h \
+  --vfs-cache-max-size 1G \
+  --vfs-cache-mode writes \
+  --vfs-fast-fingerprint \
+  --vfs-read-chunk-size 16M \
+  --vfs-read-chunk-size-limit 246M

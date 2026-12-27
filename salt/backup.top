@@ -2,7 +2,7 @@
 # Apply in this order (see salt/backup/create.sls):
 #   sudo qubesctl top.enable backup
 #   sudo qubesctl state.apply
-#   sudo qubesctl --skip-dom0 --targets=debian-13-xfce-backup state.apply
+#   sudo qubesctl --skip-dom0 --targets=fedora-43-xfce-backup state.apply
 #   sudo qubesctl --skip-dom0 --targets=backup state.apply
 # Qube names are written out here: qubesctl renders top files without the
 # user file environment, so they cannot import backup/settings.jinja. Keep
@@ -10,7 +10,7 @@
 user:
   dom0:
     - backup.create
-  debian-13-xfce-backup:
+  fedora-43-xfce-backup:
     - backup.template
   backup:
     - backup.appvm

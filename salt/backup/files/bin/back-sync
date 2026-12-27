@@ -1,0 +1,18 @@
+#!/bin/bash
+
+echo "Backup for backup..."
+echo
+
+rclone sync /home/user BB01:angoor-backup/bak/qubes/backup \
+    --exclude "/.cache/**" \
+    --exclude "/mount/**" \
+    --b2-chunk-size 64M \
+    --checkers 16 \
+    --delete-during \
+    --fast-list \
+    --metadata \
+    --progress \
+    --transfers 16
+
+echo "...Done"
+

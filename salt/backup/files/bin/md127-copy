@@ -1,0 +1,31 @@
+#!/bin/bash
+
+declare _BUCKET=BB01:angoor-backup/bak
+declare _MD127=/home/user/mount/md127/bak
+declare __DIR
+declare __SKIP_LIST=("mango" "_save" "qubes" "lost+found")
+
+echo "Backup for MD127/bak"
+
+for __DIR in $(ls $_MD127); do
+
+    if [[ " ${__SKIP_LIST[@]} " =~ " ${__DIR} " ]]; then
+        continue
+    fi
+
+    echo -e "\nCopying: $__DIR"
+
+    rclone sync $_MD127/$__DIR $_BUCKET/$__DIR \
+        --b2-chunk-size 64M \
+        --checkers 16 \
+        --delete-during \
+        --fast-list \
+        --metadata \
+        --progress \
+	--exclude=**bcTransit_2015121** \
+        --transfers 16 
+#        --stats-one-line -vv
+
+done
+
+echo "Done."

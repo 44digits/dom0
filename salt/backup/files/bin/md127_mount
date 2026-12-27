@@ -1,0 +1,7 @@
+#!/bin/bash
+
+declare _DEVICE=/dev/xvdi
+declare _MOUNTPOINT=/home/user/mount/md127
+
+mount -o sync $_DEVICE $_MOUNTPOINT
+

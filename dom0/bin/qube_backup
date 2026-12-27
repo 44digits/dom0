@@ -93,8 +93,6 @@ backup_setup() {
     local ATTEMPT
 
     trace "$@"
-    notify "-- ${BACKUP_VM}: running setup-backup"
-    qvm-run "${QVM_RUN_OPTS[@]}" -u root "$BACKUP_VM" "/home/user/bin/setup-backup"
     # mount-backup returns once the mount is up (directory listings are loaded
     # per qube later). Its output goes to a file, not to qvm-run's pipe: rclone
     # leaves background processes behind, and qvm-run -p would wait for any of

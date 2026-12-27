@@ -1,0 +1,16 @@
+#!/bin/bash
+
+echo "Backup for S3"
+echo
+
+rclone sync S3: BB01:angoor-s3 \
+    --b2-chunk-size 32M \
+    --buffer-size 16M \
+    --checkers 8 \
+    --delete-during \
+    --fast-list \
+    --metadata \
+    --progress \
+    --transfers 4
+
+echo "Done."
