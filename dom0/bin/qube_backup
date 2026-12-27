@@ -5,6 +5,9 @@
 #
 # Usage: qube_backup [--dry-run|-n] [vm ...]
 #
+# Each qube gets a temporary ssh key for the backup qube, removed afterwards,
+# so qubes need no key setup and keep no access to the backup qube.
+#
 # Date: 2020.04.16
 
 set -Eeuo pipefail
@@ -18,14 +21,17 @@ declare -r BACKUP_SUBDIR="angoor-backup/bak/qubes"  # relative to the B2 remote
 declare -r BACKUP_DEST="${BACKUP_MOUNT}/${BACKUP_SUBDIR}"
 declare -r CONFIG_DEST="${BACKUP_DEST}/_qube-config"
 declare -r PERMS_FILE="permissions.gz"             # in ${CONFIG_DEST}/<vm>/; read by qube_restore
-declare -r TUNNEL_PIDFILE="/tmp/qube_backup_tunnel.pid"
-declare -r SSH_OPTS="-p 2222 -T -x -c aes128-gcm@openssh.com -o Compression=no -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR"
+RUN_ID="qube_backup-$(date +%Y%m%d-%H%M%S)-$$"
+declare -r RUN_ID                                   # marks the temporary ssh key
+declare -r TUNNEL_PORT=2222                         # qube_restore uses 2223
 declare -r LOG_FILE="/tmp/qube_backup-$(date +%Y%m%d-%H%M%S).log"
 declare -r RCLONE_RC="rclone rc"
 declare -r RCLONE_LOG="/tmp/rclone-bb01.log"     # written by mount-backup in the backup qube
 declare -r UPLOAD_TIMEOUT=$((6 * 3600))           # max wait for one qube's uploads
 declare -r UPLOAD_ERROR_TIMEOUT=300               # give up when only failing uploads are left this long
 declare -r REFRESH_TIMEOUT=$((30 * 60))           # max wait for one qube's directory listing
+source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../lib/backup_access"
+
 #    duke
 #    email
 #    epub
@@ -280,71 +286,6 @@ EOF
     return "$RC"
 }
 
-# Start a tunnel from <vm>:2222 to the backup VM's ssh port, and wait until
-# ssh works through it. The tunnel runs in its own session so tunnel_stop can
-# kill it (and its socat child) by process group.
-tunnel_start() {
-    local -r VM="${1:?usage: tunnel_start <vm>}"
-    local RC=0
-
-    trace "$@"
-    qvm-run "${QVM_RUN_OPTS[@]}" -u user "$VM" 'bash -s' <<EOF || RC=$?
-        PIDFILE='${TUNNEL_PIDFILE}'
-        if [ -f "\$PIDFILE" ]; then
-            kill -- "-\$(cat "\$PIDFILE")" 2>/dev/null
-            rm -f "\$PIDFILE"
-        fi
-        setsid nohup qvm-connect-tcp 2222:${BACKUP_VM}:22 </dev/null >/dev/null 2>&1 &
-        echo \$! > "\$PIDFILE"
-        for I in \$(seq 1 40); do
-            if ssh ${SSH_OPTS} -o BatchMode=yes -o ConnectTimeout=2 user@localhost true </dev/null 2>/dev/null; then
-                exit 0
-            fi
-            sleep 0.5
-        done
-        echo "ssh to ${BACKUP_VM} through port 2222 did not work within 20 seconds" >&2
-        exit 1
-EOF
-    if ((RC == 0)); then
-        notify "-- ${VM}: ssh tunnel to ${BACKUP_VM} ready"
-    fi
-    return "$RC"
-}
-
-tunnel_stop() {
-    local -r VM="${1:?usage: tunnel_stop <vm>}"
-    local RC=0
-
-    trace "$@"
-    qvm-run "${QVM_RUN_OPTS[@]}" -u user "$VM" 'bash -s' <<EOF || RC=$?
-        PIDFILE='${TUNNEL_PIDFILE}'
-        if [ -f "\$PIDFILE" ]; then
-            kill -- "-\$(cat "\$PIDFILE")" 2>/dev/null
-            rm -f "\$PIDFILE"
-        fi
-        exit 0
-EOF
-    if ((RC == 0)); then
-        notify "-- ${VM}: ssh tunnel stopped"
-    fi
-    return "$RC"
-}
-
-vm_createkey() {
-    local -r VM="${1:?usage: vm_createkey <vm>}"
-
-    trace "$@"
-    notify "-- ${VM}: stopping any old tunnel on port 2222"
-    qvm-run "${QVM_RUN_OPTS[@]}" "$VM" "pkill -f \"socat.*2222\" || true"
-    notify "-- ${VM}: starting tunnel to ${BACKUP_VM}:22 on port 2222"
-    qvm-run "${QVM_RUN_OPTS[@]}" "$VM" "qvm-connect-tcp 2222:${BACKUP_VM}:22" &
-    notify "-- ${VM}: creating ssh key"
-    qvm-run "${QVM_RUN_OPTS[@]}" "$VM" "ssh-keygen -t ed25519"
-    notify "-- ${VM}: copying ssh key to ${BACKUP_VM}"
-    qvm-run "${QVM_RUN_OPTS[@]}" "$VM" "ssh-copy-id -o StrictHostKeyChecking=no -p 2222 user@localhost"
-    notify "-- ${VM}: ssh key installed in ${BACKUP_VM}"
-}
-
 # Save the qube's dom0-side settings to ${CONFIG_DEST}/<vm>/ on the backup.
 # Kept outside the rsync destination so rsync --delete does not remove it.
 save_vm_config() {
@@ -458,7 +399,6 @@ EOF
 # Back up one qube. Returns non-zero if any step failed; never exits the script.
 backup_vm() {
     local -r VM="${1:?usage: backup_vm <vm>}"
-    local STARTED=0
     local RC=0
     local RSYNC_RC
 
@@ -470,11 +410,12 @@ backup_vm() {
 
     if ! qvm-check --quiet --running "$VM" 2>/dev/null; then
         notify "-- ${VM}: not running, starting it"
+        STARTED_VM="$VM"
         if ! qvm-start "$VM"; then
+            STARTED_VM=""
             notify "ERROR: ${VM}: could not start"
             return 1
         fi
-        STARTED=1
     fi
 
     if ! save_vm_config "$VM"; then
@@ -484,7 +425,7 @@ backup_vm() {
 
     backup_refresh "$VM"
 
-    if tunnel_start "$VM"; then
+    if access_start "$VM"; then
         notify "-- ${VM}: running rsync to ${BACKUP_VM}${DRY_RUN:+ (dry run)}"
         if backup_script "$VM" | qvm-run "${QVM_RUN_OPTS[@]}" -u user "$VM" 'bash -s'; then
             RSYNC_RC=0
@@ -505,19 +446,28 @@ backup_vm() {
             notify "ERROR: ${VM}: could not save file permissions"
             RC=1
         fi
-
-        tunnel_stop "$VM" || notify "WARNING: ${VM}: could not stop the ssh tunnel"
     else
-        notify "ERROR: ${VM}: ssh tunnel to ${BACKUP_VM} did not start"
+        notify "ERROR: ${VM}: could not set up ssh access to ${BACKUP_VM}"
         RC=1
     fi
 
-    if ((STARTED)); then
-        notify "-- ${VM}: shutting down (it was not running before)"
-        qvm-shutdown --wait "$VM" || notify "WARNING: ${VM}: shutdown failed"
-    fi
+    access_stop
+    vm_stop_if_started
 
     return "$RC"
+}
+
+# Runs on every exit, including Ctrl-C and closing the terminal. Leaves the
+# backup mount alone: it may still have uploads queued.
+cleanup() {
+    local -r RC=$?
+
+    trap - EXIT
+    trap '' INT TERM HUP PIPE
+    set +e
+    access_stop
+    vm_stop_if_started
+    exit "$RC"
 }
 
 main() {
@@ -529,7 +479,12 @@ main() {
     local -a SKIPPED=()
     local UPLOAD_FAILED=0
 
-    exec > >(tee -a "$LOG_FILE") 2>&1
+    # tee ignores these signals so that cleanup can still write its messages.
+    exec > >(trap '' INT TERM HUP; exec tee -a "$LOG_FILE") 2>&1
+    trap cleanup EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    trap 'exit 129' HUP
 
     notify "Starting... log: ${LOG_FILE}${DRY_RUN:+ (dry run)}"
     trace "$@"

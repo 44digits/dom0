@@ -1,0 +1,92 @@
+#!/bin/bash
+
+# backup_access
+#
+# Gives a qube temporary ssh access to the backup qube. Sourced by qube_backup
+# and qube_restore, in dom0.
+#
+# Set before sourcing: BACKUP_VM, RUN_ID (unique per run; it also marks the
+# key in authorized_keys), TUNNEL_PORT and QVM_RUN_OPTS. The script must also
+# define notify(), and call access_stop and vm_stop_if_started when it exits.
+
+declare -r VM_TMP="/tmp/${RUN_ID}"      # in the qube: ssh key and tunnel pid
+declare -r SSH_OPTS="-F none -i ${VM_TMP}/key -o IdentitiesOnly=yes -o BatchMode=yes -p ${TUNNEL_PORT} -T -x -c aes128-gcm@openssh.com -o Compression=no -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR"
+
+ACCESS_VM=""        # qube that has a temporary key and tunnel now
+STARTED_VM=""       # qube the script started, to be shut down again
+
+# Make a temporary ssh key in <vm>, allow it in the backup qube, and open a
+# tunnel from <vm>:TUNNEL_PORT to the backup qube's ssh port.
+access_start() {
+    local -r VM="${1:?usage: access_start <vm>}"
+    local PUBKEY
+
+    ACCESS_VM="$VM"
+    PUBKEY=$(qvm-run -p -u user "$VM" 'bash -s' <<EOF
+        mkdir -m 700 '${VM_TMP}' &&
+        ssh-keygen -q -t ed25519 -N '' -C '' -f '${VM_TMP}/key' </dev/null >&2 &&
+        cut -d' ' -f1,2 '${VM_TMP}/key.pub'
+EOF
+    ) || return 1
+
+    # This text comes from the qube and goes into a shell command below.
+    if [[ ! "$PUBKEY" =~ ^ssh-ed25519\ [A-Za-z0-9+/=]+$ ]]; then
+        notify "ERROR: ${VM}: did not get a valid ssh public key"
+        return 1
+    fi
+
+    # The leading newline protects a last line that has no newline of its own.
+    qvm-run "${QVM_RUN_OPTS[@]}" -u user "$BACKUP_VM" 'bash -s' <<EOF || return 1
+        umask 077
+        mkdir -p ~/.ssh &&
+        printf '\n%s\n' 'restrict ${PUBKEY} ${RUN_ID}' >> ~/.ssh/authorized_keys
+EOF
+
+    qvm-run "${QVM_RUN_OPTS[@]}" -u user "$VM" 'bash -s' <<EOF || return 1
+        setsid nohup qvm-connect-tcp ${TUNNEL_PORT}:${BACKUP_VM}:22 </dev/null >/dev/null 2>&1 &
+        echo \$! > '${VM_TMP}/tunnel.pid'
+        for I in \$(seq 1 40); do
+            if ssh ${SSH_OPTS} -o ConnectTimeout=2 user@localhost true </dev/null 2>/dev/null; then
+                exit 0
+            fi
+            sleep 0.5
+        done
+        echo "ssh to ${BACKUP_VM} through port ${TUNNEL_PORT} did not work within 20 seconds" >&2
+        exit 1
+EOF
+    notify "-- ${VM}: ssh tunnel to ${BACKUP_VM} ready"
+}
+
+# Undo access_start. Safe to call when it only got part of the way.
+access_stop() {
+    local -r VM="$ACCESS_VM"
+
+    [[ -n "$VM" ]] || return 0
+    ACCESS_VM=""
+
+    qvm-run "${QVM_RUN_OPTS[@]}" -u user "$BACKUP_VM" 'bash -s' <<EOF \
+        || notify "WARNING: could not remove the key marked ${RUN_ID} from ${BACKUP_VM}:~/.ssh/authorized_keys"
+        F=~/.ssh/authorized_keys
+        [ -f "\$F" ] || exit 0
+        # Removes the key line and the blank line added before it.
+        sed -i --follow-symlinks -e '/^\$/{N;/ ${RUN_ID}\$/d;P;D}' -e '/ ${RUN_ID}\$/d' "\$F"
+        ! grep -q ' ${RUN_ID}\$' "\$F"
+EOF
+
+    qvm-run "${QVM_RUN_OPTS[@]}" -u user "$VM" 'bash -s' <<EOF \
+        || notify "WARNING: ${VM}: could not remove ${VM_TMP}"
+        if [ -f '${VM_TMP}/tunnel.pid' ]; then
+            kill -- "-\$(cat '${VM_TMP}/tunnel.pid')" 2>/dev/null
+        fi
+        rm -rf -- '${VM_TMP}'
+EOF
+}
+
+vm_stop_if_started() {
+    local -r VM="$STARTED_VM"
+
+    [[ -n "$VM" ]] || return 0
+    STARTED_VM=""
+    notify "-- ${VM}: shutting down (it was not running before)"
+    qvm-shutdown --wait "$VM" || notify "WARNING: ${VM}: shutdown failed"
+}

@@ -37,14 +37,11 @@ declare -r REFRESH_TIMEOUT=$((30 * 60))                   # max wait for one qub
 RUN_ID="qube_restore-$(date +%Y%m%d-%H%M%S)-$$"
 declare -r RUN_ID                                         # also marks the key in authorized_keys
 declare -r LOG_FILE="/tmp/${RUN_ID}.log"
-declare -r VM_TMP="/tmp/${RUN_ID}"                        # in the qube: ssh key and tunnel pid
 declare -r TUNNEL_PORT=2223                               # qube_backup uses 2222
-declare -r SSH_OPTS="-F none -i ${VM_TMP}/key -o IdentitiesOnly=yes -o BatchMode=yes -p ${TUNNEL_PORT} -T -x -c aes128-gcm@openssh.com -o Compression=no -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR"
 
-# What cleanup() still has to undo.
-ACCESS_VM=""        # qube with a temporary key and tunnel
-STARTED_VM=""       # qube this script started
-MOUNT_STARTED=0     # 1 if this script mounted the backup
+source "${SCRIPT_DIR}/../lib/backup_access"
+
+MOUNT_STARTED=0     # 1 if this script mounted the backup; cleanup() then unmounts it
 
 DRY_RUN=""
 ASSUME_YES=0
@@ -224,82 +221,6 @@ backup_refresh() {
             notify "...still loading directory listing ($((SECONDS - START))s)"
         fi
     done
-}
-
-# Make a temporary ssh key in <vm>, allow it in the backup qube, and open a
-# tunnel from <vm>:TUNNEL_PORT to the backup qube's ssh port.
-access_start() {
-    local -r VM="${1:?usage: access_start <vm>}"
-    local PUBKEY
-
-    ACCESS_VM="$VM"
-    PUBKEY=$(qvm-run -p -u user "$VM" 'bash -s' <<EOF
-        mkdir -m 700 '${VM_TMP}' &&
-        ssh-keygen -q -t ed25519 -N '' -C '' -f '${VM_TMP}/key' </dev/null >&2 &&
-        cut -d' ' -f1,2 '${VM_TMP}/key.pub'
-EOF
-    ) || return 1
-
-    # This text comes from the qube and goes into a shell command below.
-    if [[ ! "$PUBKEY" =~ ^ssh-ed25519\ [A-Za-z0-9+/=]+$ ]]; then
-        notify "ERROR: ${VM}: did not get a valid ssh public key"
-        return 1
-    fi
-
-    # The leading newline protects a last line that has no newline of its own.
-    qvm-run "${QVM_RUN_OPTS[@]}" -u user "$BACKUP_VM" 'bash -s' <<EOF || return 1
-        umask 077
-        mkdir -p ~/.ssh &&
-        printf '\n%s\n' 'restrict ${PUBKEY} ${RUN_ID}' >> ~/.ssh/authorized_keys
-EOF
-
-    qvm-run "${QVM_RUN_OPTS[@]}" -u user "$VM" 'bash -s' <<EOF || return 1
-        setsid nohup qvm-connect-tcp ${TUNNEL_PORT}:${BACKUP_VM}:22 </dev/null >/dev/null 2>&1 &
-        echo \$! > '${VM_TMP}/tunnel.pid'
-        for I in \$(seq 1 40); do
-            if ssh ${SSH_OPTS} -o ConnectTimeout=2 user@localhost true </dev/null 2>/dev/null; then
-                exit 0
-            fi
-            sleep 0.5
-        done
-        echo "ssh to ${BACKUP_VM} through port ${TUNNEL_PORT} did not work within 20 seconds" >&2
-        exit 1
-EOF
-    notify "-- ${VM}: ssh tunnel to ${BACKUP_VM} ready"
-}
-
-# Undo access_start. Safe to call when it only got part of the way.
-access_stop() {
-    local -r VM="$ACCESS_VM"
-
-    [[ -n "$VM" ]] || return 0
-    ACCESS_VM=""
-
-    qvm-run "${QVM_RUN_OPTS[@]}" -u user "$BACKUP_VM" 'bash -s' <<EOF \
-        || notify "WARNING: could not remove the key marked ${RUN_ID} from ${BACKUP_VM}:~/.ssh/authorized_keys"
-        F=~/.ssh/authorized_keys
-        [ -f "\$F" ] || exit 0
-        # Removes the key line and the blank line added before it.
-        sed -i --follow-symlinks -e '/^\$/{N;/ ${RUN_ID}\$/d;P;D}' -e '/ ${RUN_ID}\$/d' "\$F"
-        ! grep -q ' ${RUN_ID}\$' "\$F"
-EOF
-
-    qvm-run "${QVM_RUN_OPTS[@]}" -u user "$VM" 'bash -s' <<EOF \
-        || notify "WARNING: ${VM}: could not remove ${VM_TMP}"
-        if [ -f '${VM_TMP}/tunnel.pid' ]; then
-            kill -- "-\$(cat '${VM_TMP}/tunnel.pid')" 2>/dev/null
-        fi
-        rm -rf -- '${VM_TMP}'
-EOF
-}
-
-vm_stop_if_started() {
-    local -r VM="$STARTED_VM"
-
-    [[ -n "$VM" ]] || return 0
-    STARTED_VM=""
-    notify "-- ${VM}: shutting down (it was not running before)"
-    qvm-shutdown --wait "$VM" || notify "WARNING: ${VM}: shutdown failed"
 }
 
 # Runs on every exit, including Ctrl-C and closing the terminal.

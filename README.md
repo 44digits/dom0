@@ -12,7 +12,7 @@ dom0 at `~/dom0`.
 | --- | --- | --- |
 | `bootstrap/` | dom0 | `sync-from-dev`, `sync-to-dev` (copy the repo between dev and dom0), `install` |
 | `dom0/bin/` | dom0 | `qube_*` utilities |
-| `dom0/lib/` | dom0 | `qubes_functions`, sourced by the scripts in `dom0/bin` |
+| `dom0/lib/` | dom0 | Functions sourced by the scripts in `dom0/bin`: `qubes_functions`, and `backup_access` (temporary ssh keys for `qube_backup` and `qube_restore`) |
 | `dom0/etc/` | dom0 | Qubes policy and GUI config files |
 | `dom0/xfce/` | dom0 | XFCE setup scripts |
 | `wallpapers/` | dom0 | Desktop background images (gitignored until organized) |
