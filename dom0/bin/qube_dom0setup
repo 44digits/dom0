@@ -1,13 +1,17 @@
 #!/bin/bash
 
+# qube_dom0setup
+#
+# Date: 2026.12.27
+
 # References
 # https://docs.xfce.org/xfce/xfconf/xfconf-query
 
 
-declare _MONITOR0="HDMI-2"
-declare _MONITOR1="HDMI-1"
-declare _BIN_DIR="$(dirname "$(readlink -f "$0")")"
-declare _IMAGEDIRECTORY="$_BIN_DIR/../../wallpapers"
+declare -r _MONITOR0="HDMI-2"
+declare -r _MONITOR1="HDMI-1"
+declare -r _BIN_DIR="$(dirname "$(readlink -f "$0")")"
+declare -r _IMAGEDIRECTORY="$_BIN_DIR/../../wallpapers"
 
 
 list_displays () {
@@ -24,24 +28,24 @@ list_displays () {
 
 
 set_background () {
-    declare _displayport=$1
-    declare _workspace=$2
-    declare _style=$3
-    declare _imagefile=$4
+    declare -r _DISPLAYPORT=$1
+    declare -r _WORKSPACE=$2
+    declare -r _STYLE=$3
+    declare -r _IMAGEFILE=$4
 
     xfconf-query \
         --channel xfce4-desktop \
-        --property "/backdrop/screen0/$_displayport/workspace$_workspace/image-style" \
+        --property "/backdrop/screen0/$_DISPLAYPORT/workspace$_WORKSPACE/image-style" \
         --create \
         --type int \
-        --set "$_style"
+        --set "$_STYLE"
 
     xfconf-query \
         --channel xfce4-desktop \
-        --property "/backdrop/screen0/$_displayport/workspace$_workspace/last-image" \
+        --property "/backdrop/screen0/$_DISPLAYPORT/workspace$_WORKSPACE/last-image" \
         --create \
         --type string \
-        --set "$_imagefile"
+        --set "$_IMAGEFILE"
 }
 
 
@@ -99,7 +103,7 @@ xfconf-query \
 
 echo "== Ethernet setup =="
 
-declare ETHERNET_PCI="dom0:00_1f.6"
+declare -r ETHERNET_PCI="dom0:00_1f.6"
 
 echo "Updating ethernet on sys-net..."
 qvm-shutdown --wait sys-net
@@ -110,7 +114,7 @@ qvm-start sys-net
 
 echo "== Networking policy setup =="
 
-declare _NETWORKPOLICY=/etc/qubes/policy.d/30-user-networking.policy
+declare -r _NETWORKPOLICY=/etc/qubes/policy.d/30-user-networking.policy
 
 echo "qubes.ConnectTCP  *  @anyvm  printer  allow  target=printer" >> $_NETWORKPOLICY
 echo "qubes.ConnectTCP  *  @anyvm  backup  allow  target=backup" >> $_NETWORKPOLICY

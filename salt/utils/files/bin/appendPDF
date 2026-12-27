@@ -1,6 +1,11 @@
 #!/bin/bash
+#
+# appendPDF
+#
+# Date: 2026.12.27
+#
 
-declare _trash="gio trash"
+declare -r _TRASH="gio trash"
 
 
 function print_usage () {
@@ -12,23 +17,23 @@ function print_usage () {
 
 
 function main () {
-    declare _newpdf="$1"
-    declare _oldpdf="$2"
+    declare -r _NEWPDF="$1"
+    declare -r _OLDPDF="$2"
 
-    if [[ -z "$_newpdf" || -z "$_oldpdf" ]]; then
+    if [[ -z "$_NEWPDF" || -z "$_OLDPDF" ]]; then
         print_usage 
         exit 1
     fi
     
-    declare _combinedpdf="_$2"
+    declare -r _COMBINEDPDF="_$2"
     echo "Append PDF"
-    pdftk "$1" "$2" cat output "$_combinedpdf"
+    pdftk "$1" "$2" cat output "$_COMBINEDPDF"
     if [[ "$?" -ne 0 ]]; then exit $? ; fi
 
-    evince "$_combinedpdf"
+    evince "$_COMBINEDPDF"
 
-    $_trash "$1" "$2"
-    mv "$_combinedpdf" "$2"
+    $_TRASH "$1" "$2"
+    mv "$_COMBINEDPDF" "$2"
 
     echo "... done"
 }

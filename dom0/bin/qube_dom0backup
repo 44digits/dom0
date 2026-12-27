@@ -1,6 +1,11 @@
 #!/bin/bash
+#
+# qube_dom0backup
+#
+# Date: 2026.12.27
+#
 
-declare BACKUPQUBE="backup"
+declare -r BACKUPQUBE="backup"
 
 echo "Backing up dom0 admin scripts"
 qvm-run --pass-io --user user $BACKUPQUBE "rm -rf /home/user/QubesIncoming/dom0/"

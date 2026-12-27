@@ -6,7 +6,7 @@
 # containing QGIS, Postgres, and Geoserver.
 #
 # Author: Andrew Ross
-# Date: 2019 September 10
+# Date: 2026.12.27
 # 
 # Usage: copy to dom0 and run with the following from dom0: 
 #         qvm-rum -p <name of qube> 'cat make_gis_qubes' > make_gis_qubes
@@ -64,15 +64,15 @@
 # GEOSERVERURL   URL of Geoserver zip - needs to be updated whenever 
 #                Geoserver is updated
 
-_MASTERTEMPLATE=debian-9
-_GISTEMPLATEVM="$_MASTERTEMPLATE-gis"
+declare -r _MASTERTEMPLATE=debian-9
+declare -r _GISTEMPLATEVM="$_MASTERTEMPLATE-gis"
 
-_GISDESKTOPVM=gis_desktop
-_GISSERVERVM=gis_server
-_GEOSERVERURL=http://sourceforge.net/projects/geoserver/files/GeoServer/2.15.2/geoserver-2.15.2-bin.zip
+declare -r _GISDESKTOPVM=gis_desktop
+declare -r _GISSERVERVM=gis_server
+declare -r _GEOSERVERURL=http://sourceforge.net/projects/geoserver/files/GeoServer/2.15.2/geoserver-2.15.2-bin.zip
 
 # GIS software package list
-_GISSOFTWARE=$(tr -s [:space:] '&' <<EOF
+declare _GISSOFTWARE=$(tr -s [:space:] '&' <<EOF
     eog
     evince
     git
@@ -88,7 +88,7 @@ EOF
 
 
 # Fedora specific packages
-_GISSOFTWARE_FEDORA=$(tr -s [:space:] '&' <<EOF
+declare -r _GISSOFTWARE_FEDORA=$(tr -s [:space:] '&' <<EOF
     gdal
     gdal-python-tools
     java-latest-openjdk
@@ -103,7 +103,7 @@ EOF
 )
 
 # Debian specific packages
-_GISSOFTWARE_DEBIAN=$(tr -s [:space:] '&' <<EOF
+declare -r _GISSOFTWARE_DEBIAN=$(tr -s [:space:] '&' <<EOF
     default-jre
     gdal-bin
     pgadmin4
@@ -123,92 +123,92 @@ EOF
 # Helper functions
 #
 
-__qvm_run_options="-p --color-stderr=37"
-__notifylevel=1
+declare -r __QVM_RUN_OPTIONS="-p --color-stderr=37"
+declare -r __NOTIFYLEVEL=1
 
 
 function notify () {
     # centralized function to notify/echo messages currently sent for STDERR on 2
-    # _level is arbitrary - but generally:
+    # _LEVEL is arbitrary - but generally:
     #       0 - run error, program will exit
     #       1 - general info
     #       2 - more detail, debugging info
-    declare _level=$1
-    declare _msg=${@:2}
+    declare -r _LEVEL=$1
+    declare -r _MSG=${@:2}
 
-    if [[ "$__notifylevel" -ge "$_level" ]]; then
-        cat <<< "$_msg" 1>&2
+    if [[ "$__NOTIFYLEVEL" -ge "$_LEVEL" ]]; then
+        cat <<< "$_MSG" 1>&2
     fi
 }
 
 
 function qube_get_ostype () {
-    declare _vm=$1
-    declare _ostype=$(qvm-run -p $_vm "hostnamectl" \
+    declare -r _VM=$1
+    declare -r _OSTYPE=$(qvm-run -p $_VM "hostnamectl" \
         | grep -i "operating" \
         | cut -d' ' -f 5 )
-    echo $_ostype
+    echo $_OSTYPE
 }
 
 
 function qube_get_osversion () {
-    declare _vm=$1
-    declare _osversion
-    declare _os=$(qvm-run -p $_vm "hostnamectl" \
+    declare -r _VM=$1
+    declare _OSVERSION
+    declare -r _OS=$(qvm-run -p $_VM "hostnamectl" \
         | grep -i "operating" )
 
-    declare _ostype=$(echo "$_os" \
+    declare -r _OSTYPE=$(echo "$_OS" \
         | cut -d' ' -f 5 )
 
-    case $_ostype in
+    case $_OSTYPE in
         "Debian")
-            _osversion=$(echo $_os \
+            _OSVERSION=$(echo $_OS \
                 | cut -d'(' -f 2 \
                 | tr -d ')' )
             ;;
         "Fedora")
-            _osversion=$(echo $_os \
+            _OSVERSION=$(echo $_OS \
                 | tr -dc '[:digit:]')
             ;;
         *)
-            notify 0 "ERROR: qube_get_osversion: unknown OStype:$_ostype"
+            notify 0 "ERROR: qube_get_osversion: unknown OStype:$_OSTYPE"
             exit 1
             ;;
     esac
-    echo $_osversion
+    echo $_OSVERSION
 }
 
 
 function qube_get_state () {
-    declare _vm=$1
-    declare _state=$(qvm-ls -n --fields=STATE,NAME \
-        | grep -m 1 "$_vm" \
+    declare -r _VM=$1
+    declare -r _STATE=$(qvm-ls -n --fields=STATE,NAME \
+        | grep -m 1 "$_VM" \
         | cut -d' ' -f 1)
 
-    notify 2 "qube_get_state: $_vm $_state"
-    echo $_state
+    notify 2 "qube_get_state: $_VM $_STATE"
+    echo $_STATE
 }
 
 
 function qube_get_ip () {
-    declare _vm=$1
-    declare _ip=$(qvm-ls -n --fields=IP,NAME \
-        | grep -m 1 "$_vm" \
+    declare -r _VM=$1
+    declare -r _IP=$(qvm-ls -n --fields=IP,NAME \
+        | grep -m 1 "$_VM" \
         | cut -d' ' -f 1)
 
-    notify 2 "qube_get_ip: $_vm $_ip"
-    echo $_ip
+    notify 2 "qube_get_ip: $_VM $_IP"
+    echo $_IP
 }
 
 
 function qube_wait_shutdown () {
-    declare _vm=$1
+    declare -r _VM=$1
 
-    qvm-shutdown $_vm
-    while [[ "$(qube_get_state $_vm)" != "Halted" ]]; do 
+    qvm-shutdown $_VM
+    while [[ "$(qube_get_state $_VM)" != "Halted" ]]; do 
         sleep 3 
     done
-    notify 2 "qube_wait_shutdown: $_vm halted"
+    notify 2 "qube_wait_shutdown: $_VM halted"
 }
 
 
@@ -217,61 +217,61 @@ function qube_run_commands () {
     #   escape each backslash twice
     #   eg: \n --> \\\n
 
-    declare _vm=$1
-    declare _user=$2
-    declare _commands="${@:3}"
-    declare _cmd
-    if [[ -z "$_user" ]]; then _user="user"; fi
-    notify 2 "qube_run_commands: VM:$_vm user:$_user"
+    declare -r _VM=$1
+    declare _USER=$2
+    declare -r _COMMANDS="${@:3}"
+    declare _CMD
+    if [[ -z "$_USER" ]]; then _USER="user"; fi
+    notify 2 "qube_run_commands: VM:$_VM user:$_USER"
 
-    while read -r _cmd <&3; do
-        notify 2 "qube_run_commands: --$_cmd--"
+    while read -r _CMD <&3; do
+        notify 2 "qube_run_commands: --$_CMD--"
         qvm-run \
-            $__qvm_run_options \
-            -u "$_user" \
-            "$_vm" \
-            "$_cmd"
-    done 3<<< "$_commands"
+            $__QVM_RUN_OPTIONS \
+            -u "$_USER" \
+            "$_VM" \
+            "$_CMD"
+    done 3<<< "$_COMMANDS"
 }
 
 
 function qube_write_file () {
-    declare _vm=$1
-    declare _user=$2
-    declare _file=$3
-    declare _lines="${@:4}"
-    notify 2 "qube_write_file: VM:$_vm user:$_user file:$_file"
+    declare -r _VM=$1
+    declare -r _USER=$2
+    declare -r _FILE=$3
+    declare -r _LINES="${@:4}"
+    notify 2 "qube_write_file: VM:$_VM user:$_USER file:$_FILE"
 
-    qvm-run $__qvm_run_options -u "$_user" "$_vm" "echo > $_file"
-    qube_append_file $_vm $_user $_file "$_lines"
+    qvm-run $__QVM_RUN_OPTIONS -u "$_USER" "$_VM" "echo > $_FILE"
+    qube_append_file $_VM $_USER $_FILE "$_LINES"
 }
 
 
 function qube_append_file () {
-    declare _vm=$1
-    declare _user=$2
-    declare _file=$3
-    declare _lines="${@:4}"
-    declare _line
-    notify 2 "qube_append_file: VM:$_vm user:$_user file:$_file"
+    declare -r _VM=$1
+    declare -r _USER=$2
+    declare -r _FILE=$3
+    declare -r _LINES="${@:4}"
+    declare _LINE
+    notify 2 "qube_append_file: VM:$_VM user:$_USER file:$_FILE"
 
-    while read -r _line <&3; do
-        notify 2 "qube_append_file: --$_line--"
-        qvm-run $__qvm_run_options -u "$_user" "$_vm" \
-            "echo \"$_line\" >> $_file"
-    done 3<<< "$_lines"
+    while read -r _LINE <&3; do
+        notify 2 "qube_append_file: --$_LINE--"
+        qvm-run $__QVM_RUN_OPTIONS -u "$_USER" "$_VM" \
+            "echo \"$_LINE\" >> $_FILE"
+    done 3<<< "$_LINES"
 }
 
 
 function qube_update_vm () {
-    declare _vm=$1
-    declare _ostype=$(qube_get_ostype $_vm)
-    declare _commands
-    notify 2 "qube_update: vm:$_vm ($_ostype)"
+    declare -r _VM=$1
+    declare -r _OSTYPE=$(qube_get_ostype $_VM)
+    declare _COMMANDS
+    notify 2 "qube_update: vm:$_VM ($_OSTYPE)"
 
-    case $_ostype in
+    case $_OSTYPE in
         "Debian")
-            _commands=$(cat <<EOF
+            _COMMANDS=$(cat <<EOF
                 apt-get -y update
                 apt-get -y upgrade
                 apt-get -y dist-upgrade
@@ -282,73 +282,73 @@ EOF
             )
             ;;
         "Fedora")
-            _commands=$(cat <<EOF
+            _COMMANDS=$(cat <<EOF
                 dnf upgrade -y
                 dnf clean all
 EOF
             )
             ;;
         *)
-            notify 0 "ERROR: qube_update: unknown OStype:$_ostype"
+            notify 0 "ERROR: qube_update: unknown OStype:$_OSTYPE"
             exit 1
             ;;
     esac
-    qube_run_commands $_vm "root" "$_commands"
+    qube_run_commands $_VM "root" "$_COMMANDS"
 }
 
 
 function qube_install_software () {
-    declare _vm=$1
-    declare _software=$2
-    declare _ostype=$(qube_get_ostype $_vm)
-    declare _installcmd
-    notify 2 "qube_install_software: vm:$_vm ostype:$_ostype software:$_software"
+    declare -r _VM=$1
+    declare -r _SOFTWARE=$2
+    declare -r _OSTYPE=$(qube_get_ostype $_VM)
+    declare _INSTALLCMD
+    notify 2 "qube_install_software: vm:$_VM ostype:$_OSTYPE software:$_SOFTWARE"
 
     # software list delineated by '&'
-    declare _softwarelist=$(echo $_software | tr '&' ' ')
+    declare -r _SOFTWARELIST=$(echo $_SOFTWARE | tr '&' ' ')
 
-    case $_ostype in
+    case $_OSTYPE in
         "Debian")
-            _installcmd="apt-get -y install $_softwarelist"
+            _INSTALLCMD="apt-get -y install $_SOFTWARELIST"
             ;;
         "Fedora")
-            _installcmd="dnf install -y $_softwarelist"
+            _INSTALLCMD="dnf install -y $_SOFTWARELIST"
             ;;
         *)
-            notify 0 "ERROR: qube_install_software: unknown OStype:$_ostype"
+            notify 0 "ERROR: qube_install_software: unknown OStype:$_OSTYPE"
             exit 1
             ;;
     esac
 
-    qube_run_commands $_vm "root" "$_installcmd"
+    qube_run_commands $_VM "root" "$_INSTALLCMD"
 }
 
 
 function qube_get_javahome () {
     # See: https://www.baeldung.com/find-java-home
-    declare _vmname=$1
-    declare _javahome=$(qvm-run -p $_vmname "java -XshowSettings:properties -version 2>&1" \
+    declare -r _VMNAME=$1
+    declare -r _JAVAHOME=$(qvm-run -p $_VMNAME "java -XshowSettings:properties -version 2>&1" \
         | grep "java.home" \
         | cut -d '=' -f 2 \
         | tr -d '[:space:]' )
 
-    notify 2 "qube_get_javahome: $_javahome"
-    echo $_javahome
+    notify 2 "qube_get_javahome: $_JAVAHOME"
+    echo $_JAVAHOME
 }
 
 
 function check_url () {
-    declare _url=$1
-    declare _status
+    declare -r _URL=$1
+    declare _STATUS
 
-    if [[ $(wget --spider $_url 2>&1 | grep "broken") ]]; then 
-        _status="broken"
+    if [[ $(wget --spider $_URL 2>&1 | grep "broken") ]]; then 
+        _STATUS="broken"
     else
-        _status=0
+        _STATUS=0
     fi
 
-    notify 2 "check_url: $_status"
-    echo $_status
+    notify 2 "check_url: $_STATUS"
+    echo $_STATUS
 }
 
 
@@ -358,122 +358,122 @@ function check_url () {
 
 
 function add_gis_repos () {
-    declare _template=$1
-    declare _ostype=$(qube_get_ostype $_template)
-    declare _osversion=$(qube_get_osversion $_template)
-    declare _commands
+    declare -r _TEMPLATE=$1
+    declare -r _OSTYPE=$(qube_get_ostype $_TEMPLATE)
+    declare -r _OSVERSION=$(qube_get_osversion $_TEMPLATE)
+    declare _COMMANDS
 
-    notify 1 "Add_gis_repos: template:$_template ($_ostype / $_osversion)"
+    notify 1 "Add_gis_repos: template:$_TEMPLATE ($_OSTYPE / $_OSVERSION)"
 
-    case $_ostype in
+    case $_OSTYPE in
         "Debian")
-            declare _postkey="https://www.postgresql.org/media/keys/ACCC4CF8.asc"
-            if [[ $(check_url $_postkey) -ne 0 ]]; then
-                notify 0 "ERROR: add_gis_repos: unable to access Postgres signing key: $_postkey"
+            declare -r _POSTKEY="https://www.postgresql.org/media/keys/ACCC4CF8.asc"
+            if [[ $(check_url $_POSTKEY) -ne 0 ]]; then
+                notify 0 "ERROR: add_gis_repos: unable to access Postgres signing key: $_POSTKEY"
                 exit 1
             fi
-            _commands=$(cat <<EOF
-                echo "deb https://qgis.org/debian $_osversion main" > /etc/apt/sources.list.d/qgis.list
+            _COMMANDS=$(cat <<EOF
+                echo "deb https://qgis.org/debian $_OSVERSION main" > /etc/apt/sources.list.d/qgis.list
                 apt-key adv --keyserver keyserver.ubuntu.com --recv-key 51F523511C7028C3
-                echo "deb http://apt.postgresql.org/pub/repos/apt/ $_osversion-pgdg main" > /etc/apt/sources.list.d/pgdg.list
+                echo "deb http://apt.postgresql.org/pub/repos/apt/ $_OSVERSION-pgdg main" > /etc/apt/sources.list.d/pgdg.list
                 wget -O - https://www.postgresql.org/media/keys/ACCC4CF8.asc | apt-key add -
                 apt-get -y update
 EOF
             )
             ;;
         "Fedora")
-            declare _pgrpm="https://download.postgresql.org/pub/repos/yum/reporpms/F-$_osversion-x86_64/pgdg-fedora-repo-latest.noarch.rpm"
-            if [[ $(check_url $_pgrpm) -ne 0 ]]; then
-                notify 0 "ERROR: add_gis_repos: unable to access Fedora Postgres repo RPM: $_pgrpm"
+            declare -r _PGRPM="https://download.postgresql.org/pub/repos/yum/reporpms/F-$_OSVERSION-x86_64/pgdg-fedora-repo-latest.noarch.rpm"
+            if [[ $(check_url $_PGRPM) -ne 0 ]]; then
+                notify 0 "ERROR: add_gis_repos: unable to access Fedora Postgres repo RPM: $_PGRPM"
                 exit 1
             fi
-            _commands=$(cat <<EOF
+            _COMMANDS=$(cat <<EOF
                 dnf copr -y enable dani/qgis
-                dnf install -y $_pgrpm
+                dnf install -y $_PGRPM
 EOF
             )
             ;;
         *)
-            notify 0 "ERROR: add_gis_repos: unknown OStype:$_ostype"
+            notify 0 "ERROR: add_gis_repos: unknown OStype:$_OSTYPE"
             exit 1
             ;;
         esac
 
-        qube_run_commands $_template "root" "$_commands"
+        qube_run_commands $_TEMPLATE "root" "$_COMMANDS"
 }
 
 
 function configure_postgres () {
-    declare _template=$1
-    declare _ostype=$(qube_get_ostype $_template)
-    declare _pgconfigdir
-    declare _lines
+    declare -r _TEMPLATE=$1
+    declare -r _OSTYPE=$(qube_get_ostype $_TEMPLATE)
+    declare _PGCONFIGDIR
+    declare _LINES
 
-    notify 1 "configure_postgres: vm:$_template os:$_ostype"
+    notify 1 "configure_postgres: vm:$_TEMPLATE os:$_OSTYPE"
 
     # stop postgres from starting at boot as same template used for desktop
-    qvm-run $__qvm_run_options -u root $_template \
+    qvm-run $__QVM_RUN_OPTIONS -u root $_TEMPLATE \
         "systemctl disable postgresql"
 
-    case $_ostype in
+    case $_OSTYPE in
         "Debian")
-            _pgconfigdir="/etc/postgresql/11/main"
+            _PGCONFIGDIR="/etc/postgresql/11/main"
             ;;
         "Fedora")
-            _pgconfigdir="/var/lib/pgsql/data"
-            qvm-run $__qvm_run_options -u postgres $_template \
+            _PGCONFIGDIR="/var/lib/pgsql/data"
+            qvm-run $__QVM_RUN_OPTIONS -u postgres $_TEMPLATE \
                 "/usr/bin/postgresql-setup --initdb"
             ;;
         *)
-            notify 0 "ERROR: configure_postgres: unknown OStype:$_ostype"
+            notify 0 "ERROR: configure_postgres: unknown OStype:$_OSTYPE"
             exit 1
             ;;
     esac
 
     # allow postgres access from other Qubes
-    qube_append_file $_template "postgres" \
-        "$_pgconfigdir/postgresql.conf" \
+    qube_append_file $_TEMPLATE "postgres" \
+        "$_PGCONFIGDIR/postgresql.conf" \
         "listen_addresses = '*'" 
     
-    _lines=$(cat <<EOF
+    _LINES=$(cat <<EOF
         local  all  all  peer
         host  all  postgres  127.0.0.1/32  trust
         host  spatialdb  spatialadmin  all  trust
 EOF
     )
-    qube_write_file $_template "postgres" \
-        "$_pgconfigdir/pg_hba.conf" \
-        "$_lines"
+    qube_write_file $_TEMPLATE "postgres" \
+        "$_PGCONFIGDIR/pg_hba.conf" \
+        "$_LINES"
 }
 
 
 function install_geoserver () {
-    declare _template=$1
-    declare _url=$2
-    declare _zipfile=$(basename $_url)
-    declare _geoserverfolder=$(basename $_zipfile -bin.zip)
-    declare _lines
-    declare _commands
+    declare -r _TEMPLATE=$1
+    declare -r _URL=$2
+    declare -r _ZIPFILE=$(basename $_URL)
+    declare -r _GEOSERVERFOLDER=$(basename $_ZIPFILE -bin.zip)
+    declare _LINES
+    declare _COMMANDS
 
-    notify 2 "Installing geoserver from $_url"
-    if [[ $(check_url $_url) -ne 0 ]]; then
-        notify 0 "ERROR: unable to access geoserver url: $_url"
+    notify 2 "Installing geoserver from $_URL"
+    if [[ $(check_url $_URL) -ne 0 ]]; then
+        notify 0 "ERROR: unable to access geoserver url: $_URL"
         exit 1
     fi
 
-    _lines=$(cat <<EOF
+    _LINES=$(cat <<EOF
 		USER=geoserver
         GEOSERVER_DATA_DIR=/var/lib/geoserver/data
         GEOSERVER_HOME=/usr/share/geoserver
-        JAVA_HOME=$(qube_get_javahome $_template)
+        JAVA_HOME=$(qube_get_javahome $_TEMPLATE)
         JAVA_OPTS="-Xms128m -Xmx512m"
 EOF
     )
-    qube_write_file $_template "user" \
+    qube_write_file $_TEMPLATE "user" \
         "/tmp/geoserver.default" \
-        "$_lines"
+        "$_LINES"
 
-    _lines=$(cat <<EOF
+    _LINES=$(cat <<EOF
         [Unit]
         Description=GeoServer
         After=network.target
@@ -488,17 +488,17 @@ EOF
         WantedBy=multi-user.target 
 EOF
     )
-    qube_write_file $_template "user" \
+    qube_write_file $_TEMPLATE "user" \
         "/tmp/geoserver.service" \
-        "$_lines"
+        "$_LINES"
 
     # download, install geoserver, create geoserver init script
-    _commands=$(cat <<EOF
+    _COMMANDS=$(cat <<EOF
         useradd -rU geoserver
-        wget -cq -P /tmp $_url
-        unzip -q -d /usr/share/ /tmp/$_zipfile
-        chown -R geoserver:geoserver /usr/share/$_geoserverfolder/
-        ln -s /usr/share/$_geoserverfolder /usr/share/geoserver
+        wget -cq -P /tmp $_URL
+        unzip -q -d /usr/share/ /tmp/$_ZIPFILE
+        chown -R geoserver:geoserver /usr/share/$_GEOSERVERFOLDER/
+        ln -s /usr/share/$_GEOSERVERFOLDER /usr/share/geoserver
         mkdir -p /var/lib/geoserver/data
         chown -R geoserver:geoserver /var/lib/geoserver
         cp /tmp/geoserver.default /etc/default/geoserver
@@ -506,16 +506,16 @@ EOF
         rm /tmp/geoserver*
 EOF
     )
-    qube_run_commands $_template "root" "$_commands"
+    qube_run_commands $_TEMPLATE "root" "$_COMMANDS"
 }
 
 
 function configure_gis_desktop () {
-    declare _vmname=$1
-    notify 2 "Configure_gis_desktop: $_vmname"
+    declare -r _VMNAME=$1
+    notify 2 "Configure_gis_desktop: $_VMNAME"
 
     # library path needed for Fedora / postgresql
-    qube_append_file $_vmname "user" \
+    qube_append_file $_VMNAME "user" \
         "/home/user/.bashrc" \
         "export LD_LIBRARY_PATH=\\\"/usr/lib64\\\"" 
 }
@@ -523,26 +523,27 @@ function configure_gis_desktop () {
 
 function configure_gis_server () {
     # setup geoserver and postgres in server vm
-    declare _vmname=$1
-    declare _ostype=$(qube_get_ostype $_vmname)
-    declare _lines
-    declare _qubesbinddir
-    notify 2 "Configure_gis_server: $_vmname"
+    declare -r _VMNAME=$1
+    declare -r _OSTYPE=$(qube_get_ostype $_VMNAME)
+    declare _LINES
+    declare _COMMANDS
+    declare _QUBESBINDDIR
+    notify 2 "Configure_gis_server: $_VMNAME"
 
-    case $_ostype in
+    case $_OSTYPE in
         "Debian")
-            declare _postgresdata="/var/lib/postgresql/11/main"
+            declare -r _POSTGRESDATA="/var/lib/postgresql/11/main"
             ;;
         "Fedora")
-            declare _postgresdata="/var/lib/pgsql/data"
+            declare -r _POSTGRESDATA="/var/lib/pgsql/data"
             ;;
         *)
-            notify 0 "ERROR: configure_gis_server: unknown OStype:$_ostype"
+            notify 0 "ERROR: configure_gis_server: unknown OStype:$_OSTYPE"
             exit 1
             ;;
     esac
 
-    _lines=$(cat <<EOF
+    _LINES=$(cat <<EOF
         exec 2> /tmp/rc.declare.log
         exec 1>&2
         set -x
@@ -551,23 +552,23 @@ function configure_gis_server () {
 EOF
     )
 
-    qube_append_file $_vmname "root" "/rw/config/rc.local" "$_lines"
+    qube_append_file $_VMNAME "root" "/rw/config/rc.local" "$_LINES"
 
     # ensure postgres & geoserver data directories are saved
-    _qubesbinddir="/rw/config/qubes-bind-dirs.d"
-    qvm-run $__qvm_run_options -u root $_vmname "mkdir -p $_qubesbinddir"
-    _lines=$(cat <<EOF
-        binds+=( '$_postgresdata' )
+    _QUBESBINDDIR="/rw/config/qubes-bind-dirs.d"
+    qvm-run $__QVM_RUN_OPTIONS -u root $_VMNAME "mkdir -p $_QUBESBINDDIR"
+    _LINES=$(cat <<EOF
+        binds+=( '$_POSTGRESDATA' )
         binds+=( '/var/lib/geoserver/data' )
 EOF
     )
 
-    qube_append_file $_vmname "root" "$_qubesbinddir/50_user.conf" "$_lines"
+    qube_append_file $_VMNAME "root" "$_QUBESBINDDIR/50_user.conf" "$_LINES"
 
     # reboot gis_server to ensure bind / rw directory is working
-    qube_wait_shutdown $_vmname 
+    qube_wait_shutdown $_VMNAME 
     sleep 2
-    qvm-start $_vmname 
+    qvm-start $_VMNAME 
 
     # finalize postgres setup:
     #   set postgres password
@@ -576,7 +577,7 @@ EOF
     # these commands run in xterm to prevent dispaly of passwords
     echo -e "\nPostgresql setup:"
     echo "Enter passwords for postgres user and spatialadmin user"
-    _commands=$(cat <<EOF
+    _COMMANDS=$(cat <<EOF
         echo -e "\\\nEnter password for POSTGRES user"
         LD_LIBRARY_PATH="/usr/lib64" psql -c "\\\password"
         echo -e "\\\nEnter password for SPATIALADMIN user"
@@ -586,11 +587,11 @@ EOF
         LD_LIBRARY_PATH="/usr/lib64" psql -h 127.0.0.1 -U spatialadmin -d spatialdb -c "CREATE SCHEMA spatial"
 EOF
     )
-    qube_run_commands $_vmname "postgres" "$_commands"
+    qube_run_commands $_VMNAME "postgres" "$_COMMANDS"
     echo "spatialdb has been created with postgis extension"
 
     # library path needed for Fedora / postgresql
-    qube_append_file $_vmname "user" \
+    qube_append_file $_VMNAME "user" \
         "/home/user/.bashrc" \
         "export LD_LIBRARY_PATH=\\\"/usr/lib64\\\"" 
 }
@@ -598,51 +599,51 @@ EOF
 
 function config_networking () {
     # allow desktop vm to access server vm
-    declare _firewall=$1
-    declare _desktopvm=$2
-    declare _servervm=$3
-    declare _ipchain
-    declare _commands
-    notify 2 "Config_networking: $_firewall $_desktopvm $_servervm"
+    declare -r _FIREWALL=$1
+    declare -r _DESKTOPVM=$2
+    declare -r _SERVERVM=$3
+    declare _IPCHAIN
+    declare _COMMANDS
+    notify 2 "Config_networking: $_FIREWALL $_DESKTOPVM $_SERVERVM"
 
-    declare _desktopip=$(qube_get_ip $_desktopvm)
-    declare _serverip=$(qube_get_ip $_servervm)
+    declare -r _DESKTOPIP=$(qube_get_ip $_DESKTOPVM)
+    declare -r _SERVERIP=$(qube_get_ip $_SERVERVM)
 
     notify 1 "AppVMs have the following IPs:"
-    notify 1 "  Desktop IP: $_desktopip"
-    notify 1 "  Server IP: $_serverip"
+    notify 1 "  Desktop IP: $_DESKTOPIP"
+    notify 1 "  Server IP: $_SERVERIP"
     
     # ensure server accepts requests from desktop
-    _ipchain="iptables -I INPUT -s $_desktopip -j ACCEPT"
-    _commands=$(cat <<EOF
-        $_ipchain
-        echo "sudo $_ipchain" >> /rw/config/rc.local
+    _IPCHAIN="iptables -I INPUT -s $_DESKTOPIP -j ACCEPT"
+    _COMMANDS=$(cat <<EOF
+        $_IPCHAIN
+        echo "sudo $_IPCHAIN" >> /rw/config/rc.local
 EOF
     )
-    qube_run_commands $_servervm "root" "$_commands"
+    qube_run_commands $_SERVERVM "root" "$_COMMANDS"
 
     # ensure firewall forwards requests from desktop to server
-    _ipchain="iptables -I FORWARD 2 -s $_desktopip -d $_serverip -j ACCEPT"
-    _commands=$(cat <<EOF
-        $_ipchain
-        echo "sudo $_ipchain" >> /rw/config/qubes-firewall-user-script
+    _IPCHAIN="iptables -I FORWARD 2 -s $_DESKTOPIP -d $_SERVERIP -j ACCEPT"
+    _COMMANDS=$(cat <<EOF
+        $_IPCHAIN
+        echo "sudo $_IPCHAIN" >> /rw/config/qubes-firewall-user-script
 EOF
     )
-    qube_run_commands $_firewall "root" "$_commands"
+    qube_run_commands $_FIREWALL "root" "$_COMMANDS"
 
 
     # add hostname of server to desktop so don't have to remember IP
-    qvm-run $__qvm_run_options -u root $_desktopvm \
-        "echo $_serverip $_servervm >> /etc/hosts"
-    qube_append_file $_desktopvm root \
+    qvm-run $__QVM_RUN_OPTIONS -u root $_DESKTOPVM \
+        "echo $_SERVERIP $_SERVERVM >> /etc/hosts"
+    qube_append_file $_DESKTOPVM root \
         "/rw/config/rc.local" \
-        "echo $_serverip $_servervm >> /etc/hosts" 
+        "echo $_SERVERIP $_SERVERVM >> /etc/hosts" 
 }
 
 
 function main_create_gis_qubes () {
-    declare _ostype
-    declare _osversion
+    declare _OSTYPE
+    declare _OSVERSION
 
     echo "Creating Qubes GIS"
 
@@ -653,11 +654,11 @@ function main_create_gis_qubes () {
 
     # get os type and version - these could just be added manually if known
     # version is only needed for Debian, when adding repositories
-    _ostype=$(qube_get_ostype $_GISTEMPLATEVM )
-    _osversion=$(qube_get_osversion $_GISTEMPLATEVM )
-    notify 2 "Created GIS template: $_GISTEMPLATEVM ($_ostype / $_osversion)"
+    _OSTYPE=$(qube_get_ostype $_GISTEMPLATEVM )
+    _OSVERSION=$(qube_get_osversion $_GISTEMPLATEVM )
+    notify 2 "Created GIS template: $_GISTEMPLATEVM ($_OSTYPE / $_OSVERSION)"
 
-    case $_ostype in
+    case $_OSTYPE in
         "Debian")
             _GISSOFTWARE="$_GISSOFTWARE$_GISSOFTWARE_DEBIAN"
             ;;
@@ -665,7 +666,7 @@ function main_create_gis_qubes () {
             _GISSOFTWARE="$_GISSOFTWARE$_GISSOFTWARE_FEDORA"
             ;;
         *)
-            notify 0 "ERROR - unknown OS type: $_ostype"
+            notify 0 "ERROR - unknown OS type: $_OSTYPE"
             exit 1
             ;;
     esac
@@ -699,7 +700,7 @@ function main_create_gis_qubes () {
         --prop=memory=1024 \
         $_GISSERVERVM
     qvm-volume extend $_GISSERVERVM:private 20480mb
-    configure_gis_server $_GISSERVERVM $_ostype
+    configure_gis_server $_GISSERVERVM $_OSTYPE
 
     config_networking sys-firewall $_GISDESKTOPVM $_GISSERVERVM
 

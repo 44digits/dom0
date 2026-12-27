@@ -1,24 +1,29 @@
 #!/bin/bash
+#
+# loginSearch
+#
+# Date: 2026.12.27
+#
 
-declare _LOGINS="/home/user/logins_2026"
+declare -r _LOGINS="/home/user/logins_2026"
 
 
 # Ensure the file exists before running the script
 if [ ! -f "$_LOGINS" ]; then
-    zenity --error --text="Error: Target file '$TARGET_FILE' does not exist." --title="File Not Found"
+    zenity --error --text="Error: Target file '$_LOGINS' does not exist." --title="File Not Found"
     exit 1
 fi
 
 
 # Prompt the user for a search string
-declare _SEARCH_STRING=$(zenity --entry \
+declare -r _SEARCH_STRING=$(zenity --entry \
     --title="Password Search" \
     --text="Password:" \
     --entry-text="")
 
 # Capture Zenity's exit status 
 #    (0 = OK, 1 = Cancel, 5 = Timeout)
-declare _EXIT_STATUS=$?
+declare -r _EXIT_STATUS=$?
 
 
 # If the user didn't click CANCEL (or closed the window)
@@ -31,7 +36,7 @@ if [ $_EXIT_STATUS -eq 0 ]; then
     fi
 
     # Using 'grep -n' to include line numbers for clarity
-    declare _GREP_OUTPUT=$(grep -i "$_SEARCH_STRING" "$_LOGINS" 2>&1)
+    declare -r _GREP_OUTPUT=$(grep -i "$_SEARCH_STRING" "$_LOGINS" 2>&1)
 
     # Check if any matches were found
     if [ $? -eq 0 ]; then

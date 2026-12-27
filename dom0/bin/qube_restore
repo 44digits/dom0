@@ -16,7 +16,7 @@
 # - Each qube gets a temporary ssh key for the backup qube, removed afterwards,
 #   so a newly created qube can be restored without any setup.
 #
-# Date: 2021.06.03
+# Date: 2026.12.27
 
 set -Eeuo pipefail
 
@@ -41,10 +41,10 @@ declare -r TUNNEL_PORT=2223                               # qube_backup uses 222
 
 source "${SCRIPT_DIR}/../lib/backup_access"
 
-MOUNT_STARTED=0     # 1 if this script mounted the backup; cleanup() then unmounts it
+declare MOUNT_STARTED=0     # 1 if this script mounted the backup; cleanup() then unmounts it
 
-DRY_RUN=""
-ASSUME_YES=0
+declare DRY_RUN=""
+declare ASSUME_YES=0
 declare -a RESTORE_VMS=()
 
 usage() {
@@ -144,6 +144,7 @@ backup_setup() {
         MOUNT_STARTED=1
     fi
     qvm-run "${QVM_RUN_OPTS[@]}" -u user "$BACKUP_VM" 'bash -s' <<EOF || return 1
+        declare OUT RC
         OUT=\$(mktemp /tmp/mount-backup.XXXXXX)
         /home/user/bin/mount-backup </dev/null >"\$OUT" 2>&1
         RC=\$?
@@ -282,6 +283,7 @@ restore_script() {
     local -r VM="${1:?usage: restore_script <vm>}"
 
     cat <<EOF
+        declare RC DIR PERMS
         cat > '${VM_TMP}/apply_perms.py' <<'PYTHON'
 $(apply_perms_script)
 PYTHON

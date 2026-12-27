@@ -1,4 +1,9 @@
 #!/bin/bash
+#
+# s3-copy
+#
+# Date: 2026.12.27
+#
 
 echo "Backup for S3"
 echo

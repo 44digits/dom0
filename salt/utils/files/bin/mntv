@@ -1,4 +1,11 @@
 #!/bin/bash
+#
+# mntv
+#
+# Date: 2026.12.27
+#
+
+declare X
 
 echo -e "Mounting vault"
 gocryptfs /home/user/.vault/ /home/user/vault/

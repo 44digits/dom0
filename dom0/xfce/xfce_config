@@ -1,5 +1,9 @@
 #!/bin/bash
-
+#
+# xfce_config
+#
+# Date: 2026.12.27
+#
 
 #xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/<Primary><Shift>F12"
 #/home/ross/bin/qube_launcher
@@ -8,7 +12,9 @@
 
 
 
-for p in \
+declare P
+
+for P in \
     /backdrop/screen0/monitor0/workspace0/image-style \
     /backdrop/screen0/monitor0/workspace0/last-image \
     /backdrop/screen0/monitor0/workspace1/image-style \
@@ -28,7 +34,7 @@ for p in \
     /backdrop/screen0/monitor1/workspace3/image-style \
     /backdrop/screen0/monitor1/workspace3/last-image ;
 do
-    echo "xfconf-query -c xfce4-desktop -p $p -s "
-    xfconf-query -c xfce4-desktop -p $p
+    echo "xfconf-query -c xfce4-desktop -p $P -s "
+    xfconf-query -c xfce4-desktop -p $P
 done
 

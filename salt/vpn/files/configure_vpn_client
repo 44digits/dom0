@@ -2,7 +2,7 @@
 #
 # configure vpn client
 # 
-# 2019.05.14
+# Date: 2026.12.27
 
 cat << EOG >> /rw/config/rc.local
 cat << EOF > /etc/resolv.conf

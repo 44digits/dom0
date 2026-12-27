@@ -1,4 +1,9 @@
 #!/bin/bash
+#
+# img2pdf
+#
+# Date: 2026.12.27
+#
 
 if [ $# -ne 2 ];  then
     echo
@@ -8,20 +13,20 @@ if [ $# -ne 2 ];  then
     exit 1
 fi 
 
-OUTPUTRESOLUTION=$1
-INPUTFILENAME=$2
-OUTPUTFILENAME="$INPUTFILENAME.pdf"
+declare -r OUTPUTRESOLUTION=$1
+declare -r INPUTFILENAME=$2
+declare -r OUTPUTFILENAME="$INPUTFILENAME.pdf"
 
-IMAGEDATA=`identify -verbose $INPUTFILENAME | awk 'BEGIN { FS=": " }; /Resolution|Units|Page geometry/ { print $2 }'`
+declare -r IMAGEDATA=`identify -verbose $INPUTFILENAME | awk 'BEGIN { FS=": " }; /Resolution|Units|Page geometry/ { print $2 }'`
 # For example 118.11x118.11 PixelsPerCentimeter 3766x2163+0+0
 # collect all data at once since 'identify' takes time to run
 
 # echo "IMAGEDATA: $IMAGEDATA"
 
-INPUTRESOLUTION=`echo $IMAGEDATA | awk '{print $1}' | awk 'BEGIN { FS="x" };{ print $1 }'`
-UNITS=`echo $IMAGEDATA | awk '{print $2}'`
-INPUTGEOMETRYX=`echo $IMAGEDATA | awk '{print $3}' | awk 'BEGIN { FS="[x+]" };{ print $1 }'`
-INPUTGEOMETRYY=`echo $IMAGEDATA | awk '{print $3}' | awk 'BEGIN { FS="[x+]" };{ print $2 }'`
+declare INPUTRESOLUTION=`echo $IMAGEDATA | awk '{print $1}' | awk 'BEGIN { FS="x" };{ print $1 }'`
+declare -r UNITS=`echo $IMAGEDATA | awk '{print $2}'`
+declare -r INPUTGEOMETRYX=`echo $IMAGEDATA | awk '{print $3}' | awk 'BEGIN { FS="[x+]" };{ print $1 }'`
+declare -r INPUTGEOMETRYY=`echo $IMAGEDATA | awk '{print $3}' | awk 'BEGIN { FS="[x+]" };{ print $2 }'`
 
 # echo "$INPUTRESOLUTION : $UNITS : $INPUTGEOMETRYX : $INPUTGEOMETRYY"
 
@@ -38,9 +43,9 @@ case "$UNITS" in
         ;;
 esac
 
-OUTPUTGEOMETRYX=`echo "$INPUTGEOMETRYX * $OUTPUTRESOLUTION / $INPUTRESOLUTION" | bc`
-OUTPUTGEOMETRYY=`echo "$INPUTGEOMETRYY * $OUTPUTRESOLUTION / $INPUTRESOLUTION" | bc`
-OUTPUTPAGE=$OUTPUTGEOMETRYX"x"$OUTPUTGEOMETRYY
+declare -r OUTPUTGEOMETRYX=`echo "$INPUTGEOMETRYX * $OUTPUTRESOLUTION / $INPUTRESOLUTION" | bc`
+declare -r OUTPUTGEOMETRYY=`echo "$INPUTGEOMETRYY * $OUTPUTRESOLUTION / $INPUTRESOLUTION" | bc`
+declare -r OUTPUTPAGE=$OUTPUTGEOMETRYX"x"$OUTPUTGEOMETRYY
 
 # echo "OUTPUTGEOMETRYX: $OUTPUTGEOMETRYX , OUTPUTGEOMETRYY: $OUTPUTGEOMETRYY"
 echo "convert $INPUTFILENAME -units PixelsPerInch -density $OUTPUTRESOLUTION -page $OUTPUTPAGE -compress JPEG -quality 75 $OUTPUTFILENAME"

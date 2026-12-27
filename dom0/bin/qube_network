@@ -3,10 +3,11 @@
 # network
 # toggle a vms network provider
 #
-# Date: 2021.07.09
+# Date: 2026.12.27
 
 
-declare __notifylevel=2
+declare __NOTIFYLEVEL=2
+declare -r __DIALOGHEIGHT=600
 
 source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../lib/qubes_functions"
 set -e
@@ -26,72 +27,72 @@ function zenity_fix () {
 
 
 function choose_vmname () {
-    declare _vmlist
-    declare _selectedvm
+    declare _VMLIST
+    declare _SELECTEDVM
 
-    _vmlist=$(qvm-ls --raw-list --running --exclude dom0 --all \
+    _VMLIST=$(qvm-ls --raw-list --running --exclude dom0 --all \
         | sort \
         | tr '[[:space:]]' ' ')
-    _selectedvm=$(zenity_fix --height=$__dialogheight --list --title="VM" --column="VM" $_vmlist )
-    notify "choose_vmname: $_selectedvm"
-    echo $_selectedvm
+    _SELECTEDVM=$(zenity_fix --height=$__DIALOGHEIGHT --list --title="VM" --column="VM" $_VMLIST )
+    notify "choose_vmname: $_SELECTEDVM"
+    echo $_SELECTEDVM
 }
 
 
 function choose_device () {
-    declare _blocks
-    declare _usbs
-    declare _selectedblock
+    declare _BLOCKS
+    declare _USBS
+    declare _SELECTEDDEVICE
     
-    _blocks=$(qvm-device block \
+    _BLOCKS=$(qvm-device block \
         | sort \
         | awk '{printf("block/%s ",$1)}' \
         | paste -sd " " )
 
-    _usbs=$(qvm-device usb \
+    _USBS=$(qvm-device usb \
         | sort \
         | awk '{printf("usb/%s ",$1)}' \
         | paste -sd " " )
 
-    _selecteddevice=$(zenity \
-        --height=$__dialogheight \
+    _SELECTEDDEVICE=$(zenity \
+        --height=$__DIALOGHEIGHT \
         --list \
         --title="Block" \
         --column="Block" \
-        $_blocks "...................." $_usbs)
-    notify "choose_device: $_selecteddevice"
-    echo $_selecteddevice
+        $_BLOCKS "...................." $_USBS)
+    notify "choose_device: $_SELECTEDDEVICE"
+    echo $_SELECTEDDEVICE
 }
 
 
 function get_deviceid () {
-    declare _vm=$1
-    declare _deviceid
-    _deviceid=$(qvm-run -p $_vm "lsblk | tac | grep -m 1 . | cut -d' ' -f 1")
-    notify "get_deviceid: $_deviceid"
-    echo "$_deviceid"
+    declare -r _VM=$1
+    declare _DEVICEID
+    _DEVICEID=$(qvm-run -p $_VM "lsblk | tac | grep -m 1 . | cut -d' ' -f 1")
+    notify "get_deviceid: $_DEVICEID"
+    echo "$_DEVICEID"
 }
 
 
 function attach_device () {
-    declare _vm=$1
-    declare _device=$2
-    declare _class
-    declare _devicecode
-    declare _deviceid
+    declare -r _VM=$1
+    declare -r _DEVICE=$2
+    declare _CLASS
+    declare _DEVICECODE
+    declare _DEVICEID
 
-    _class=$(echo "$_device" | cut -d '/' -f 1)
-    _devicecode=$(echo "$_device" | cut -d '/' -f 2)
-    notify "attach_device: qvm-device $_class attach $_vm $_devicecode"
-    qvm-device $_class attach $_vm $_devicecode
+    _CLASS=$(echo "$_DEVICE" | cut -d '/' -f 1)
+    _DEVICECODE=$(echo "$_DEVICE" | cut -d '/' -f 2)
+    notify "attach_device: qvm-device $_CLASS attach $_VM $_DEVICECODE"
+    qvm-device $_CLASS attach $_VM $_DEVICECODE
 
-    if [[ "$_class" == "block" ]]; then
-        _deviceid=$(get_deviceid $_vm)
-        qvm-run -p -u root $_vm "mkdir -p /mnt/$_deviceid"
-        qvm-run -p -u root $_vm "chmod a+rwx /mnt/$_deviceid"
-        qvm-run -p -u root $_vm "mount /dev/$_deviceid /mnt/$_deviceid"
-        notify "attach_device: /dev/$_deviceid"
-        echo "/dev/$_deviceid"
+    if [[ "$_CLASS" == "block" ]]; then
+        _DEVICEID=$(get_deviceid $_VM)
+        qvm-run -p -u root $_VM "mkdir -p /mnt/$_DEVICEID"
+        qvm-run -p -u root $_VM "chmod a+rwx /mnt/$_DEVICEID"
+        qvm-run -p -u root $_VM "mount /dev/$_DEVICEID /mnt/$_DEVICEID"
+        notify "attach_device: /dev/$_DEVICEID"
+        echo "/dev/$_DEVICEID"
     else
         echo ""
     fi
@@ -99,46 +100,45 @@ function attach_device () {
 
 
 function detach_device () {
-    declare _vm=$1
-    declare _device=$2
-    declare _deviceid=$3
-    declare _class
-    declare _devicecode
+    declare -r _VM=$1
+    declare -r _DEVICE=$2
+    declare -r _DEVICEID=$3
+    declare _CLASS
+    declare _DEVICECODE
 
-    _class=$(echo "$_device" | cut -d '/' -f 1)
-    _devicecode=$(echo "$_device" | cut -d '/' -f 2)
+    _CLASS=$(echo "$_DEVICE" | cut -d '/' -f 1)
+    _DEVICECODE=$(echo "$_DEVICE" | cut -d '/' -f 2)
 
-    if [[ "$_class" == "block" ]]; then
-        qvm-run -p $_vm "sync"
+    if [[ "$_CLASS" == "block" ]]; then
+        qvm-run -p $_VM "sync"
         sleep 2
-        qvm-run -p -u root $_vm "umount $_deviceid"
+        qvm-run -p -u root $_VM "umount $_DEVICEID"
         sleep 2
     fi
-    qvm-device $_class detach $_vm $_devicecode
-    notify "detach_device: $_vm $_device"
+    qvm-device $_CLASS detach $_VM $_DEVICECODE
+    notify "detach_device: $_VM $_DEVICE"
 }
 
 
 function main () {
-    declare _vm
-    declare _device
-    declare _deviceid
+    declare _VM
+    declare _NETWORK
 
     notify 2 "qube_network:"
 
-    _vm=$(choose_vmname)
-    if [ -z "$_vm" ]; then 
+    _VM=$(choose_vmname)
+    if [ -z "$_VM" ]; then 
         echo "ERROR: no vm chosen"
         exit 1
     fi
 
-    _network=$(choose_network)
-    if [ -z "$_network" ]; then 
+    _NETWORK=$(choose_network)
+    if [ -z "$_NETWORK" ]; then 
         echo "ERROR: no device chosen"
         exit 1
     fi
 
-    setnetwork $_vm $_network
+    setnetwork $_VM $_NETWORK
     notify 2 "done..."
 }
 

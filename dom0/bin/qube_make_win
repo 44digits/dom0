@@ -2,19 +2,19 @@
 
 # qube_make_win
 #
-# Date: 2021.07.09
+# Date: 2026.12.27
 # Author: Andrew Ross
 #
 # https://github.com/Qubes-Community/Contents/blob/master/docs/os/windows/windows-vm.md
 
 
-declare WINVMNAME=$(date +'win10-%Y%m%d')
-declare WINISO="files:/home/user/Software/win10_20220509.iso"
-declare RAM_SIZE=5120
-declare C_DRIVE_SIZE="80g"
-declare D_DRIVE_SIZE="10g"
+declare -r WINVMNAME=$(date +'win10-%Y%m%d')
+declare -r WINISO="files:/home/user/Software/win10_20220509.iso"
+declare -r RAM_SIZE=5120
+declare -r C_DRIVE_SIZE="80g"
+declare -r D_DRIVE_SIZE="10g"
 
-declare __notifylevel=2
+declare __NOTIFYLEVEL=2
 
 source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../lib/qubes_functions"
 set -e
@@ -22,6 +22,7 @@ set -e
 
 function make_win_vm () {
     # https://www.qubes-os.org/doc/windows-vm/#qubes-40---windows-vm-installation
+    declare _X
 
     qvm-create \
         --class StandaloneVM \
@@ -42,12 +43,12 @@ function make_win_vm () {
 
     # restart after first part of installation
     echo "Restart $WINVMNAME for 2nd part of installation"
-    read X
+    read _X
 
     qvm-start $WINVMNAME
 
     echo "Shutdown for final VM setup"
-    read X
+    read _X
 
     qvm-features --unset $WINVMNAME video-model
     qvm-prefs $WINVMNAME qrexec_timeout 300

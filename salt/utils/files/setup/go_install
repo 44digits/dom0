@@ -5,7 +5,7 @@
 #
 # install latest golang 
 #
-# Date: 2020.04.14
+# Date: 2026.12.27
 #
 #####################################################################
 
@@ -16,22 +16,22 @@
 #
 
 
-declare _GOURL="https://dl.google.com/go/go1.14.2.linux-amd64.tar.gz"
-declare __notifylevel=2
+declare -r _GOURL="https://dl.google.com/go/go1.14.2.linux-amd64.tar.gz"
+declare -r __NOTIFYLEVEL=2
 
 
 
 function notify () {
     # centralized function to notify/echo messages currently sent for STDERR on 2
-    # _level is arbitrary - but generally:
+    # _LEVEL is arbitrary - but generally:
     #       0 - run error, program will exit
     #       1 - general info
     #       2 - more detail, debugging info
-    declare _level=$1
-    declare _msg=${@:2}
+    declare -r _LEVEL=$1
+    declare -r _MSG=${@:2}
 
-    if [[ "$__notifylevel" -ge "$_level" ]]; then
-        cat <<< "$_msg" 1>&2
+    if [[ "$__NOTIFYLEVEL" -ge "$_LEVEL" ]]; then
+        cat <<< "$_MSG" 1>&2
     fi
 }
 
@@ -45,35 +45,35 @@ function print_help() {
 
 
 function check_url () {
-    declare _url=$1
-    declare _status
+    declare -r _URL=$1
+    declare _STATUS
 
-    if [[ $(wget --spider $_url 2>&1 | grep "broken") ]]; then 
-        _status="broken"
+    if [[ $(wget --spider $_URL 2>&1 | grep "broken") ]]; then 
+        _STATUS="broken"
     else
-        _status=0
+        _STATUS=0
     fi
 
-    notify 2 "check_url: $_status"
-    echo $_status
+    notify 2 "check_url: $_STATUS"
+    echo $_STATUS
 }
 
 
 
 function get_osversion () {
-    declare _osversion=$(lsb_release -a 2>/dev/null \
+    declare -r _OSVERSION=$(lsb_release -a 2>/dev/null \
         | grep -i "codename" \
         | cut -f 2)
-    echo $_osversion
+    echo $_OSVERSION
 }
 
 
 
 function update_bashrc () {
     # update PATH for /usr/local/go/bin
-    declare _bashrc="$HOME/.bashrc"
+    declare -r _BASHRC="$HOME/.bashrc"
 
-    cat <<EOT >> $_bashrc
+    cat <<EOT >> $_BASHRC
 
 # GO
 PATH=$PATH:/usr/local/go/bin
@@ -84,10 +84,10 @@ EOT
 
 
 function check_alreadyinstalled () {
-    declare _godir="/usr/local/go"
+    declare -r _GODIR="/usr/local/go"
 
-    if [ -d "$_godir" ]; then
-        notify 0 "ERROR: go already installed at $_godir - delete before installing"
+    if [ -d "$_GODIR" ]; then
+        notify 0 "ERROR: go already installed at $_GODIR - delete before installing"
         exit 1
     fi
 }
@@ -95,12 +95,12 @@ function check_alreadyinstalled () {
 
 
 function install_go () {
-    declare __arc=$(basename $_GOURL)
-    declare __tmpdir="/tmp/$(basename -s .tar.xz $_GOURL)"
-    declare __asc
-    declare __dummy
-    declare __filesha256
-    declare __sha256
+    declare -r __ARC=$(basename $_GOURL)
+    declare -r __TMPDIR="/tmp/$(basename -s .tar.xz $_GOURL)"
+    declare __ASC
+    declare __DUMMY
+    declare __FILESHA256
+    declare __SHA256
 
     notify 1 "Installing go from $_GOURL"
     if [[ $(check_url $_GOURL) -ne 0 ]]; then
@@ -115,17 +115,17 @@ function install_go () {
     #    wget -O - https://keybase.io/ambv/pgp_keys.asc | gpg --import
 
     echo
-    read -p "Enter sha256 signature for Python archive: " __sha256
-    md5sum "/tmp/$__arc"
-    __filesha256=$(sha256sum "/tmp/$__arc" | cut -d' ' -f 1)
-    if [[ "$__filesha256" == "$__sha256" ]]; then 
+    read -p "Enter sha256 signature for Python archive: " __SHA256
+    md5sum "/tmp/$__ARC"
+    __FILESHA256=$(sha256sum "/tmp/$__ARC" | cut -d' ' -f 1)
+    if [[ "$__FILESHA256" == "$__SHA256" ]]; then 
         echo "SHA256 matches"
     else
         echo "SHA256 does not match"
     fi
-    read -p "Continue? " __dummy
+    read -p "Continue? " __DUMMY
 
-    sudo tar -C /usr/local -xvzf "/tmp/$__arc"
+    sudo tar -C /usr/local -xvzf "/tmp/$__ARC"
 
     notify 1 ""
     notify 1 "GO installed" 
@@ -144,10 +144,10 @@ if [[ $# -eq 0 ]]; then
     install_go 
 
 else
-    declare _options
+    declare _OPTIONS
 
-    getopts "bg" _options
-    case $_options in
+    getopts "bg" _OPTIONS
+    case $_OPTIONS in
         g)  # install go
             check_alreadyinstalled
             install_go 

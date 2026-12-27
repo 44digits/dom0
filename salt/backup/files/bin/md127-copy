@@ -1,9 +1,14 @@
 #!/bin/bash
+#
+# md127-copy
+#
+# Date: 2026.12.27
+#
 
-declare _BUCKET=BB01:angoor-backup/bak
-declare _MD127=/home/user/mount/md127/bak
+declare -r _BUCKET=BB01:angoor-backup/bak
+declare -r _MD127=/home/user/mount/md127/bak
 declare __DIR
-declare __SKIP_LIST=("mango" "_save" "qubes" "lost+found")
+declare -ra __SKIP_LIST=("mango" "_save" "qubes" "lost+found")
 
 echo "Backup for MD127/bak"
 

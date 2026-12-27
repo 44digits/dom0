@@ -4,21 +4,21 @@
 #
 # automate the creation and updating of qubes
 #
-# Date: 2021.02.10
+# Date: 2026.12.27
 # Author: Andrew Ross
 #
 
 
-declare _MASTER_DEBIAN_TEMPLATE=debian-13-xfce
-declare _MASTER_FEDORA_TEMPLATE=fedora-43-xfce
-declare _CONFIGDIR="$(dirname $0)/config"
-declare _UTILITYDIR="$(dirname $0)/utilities"
-declare _SOFTWARE="$(dirname $0)/soft"
+declare -r _MASTER_DEBIAN_TEMPLATE=debian-13-xfce
+declare -r _MASTER_FEDORA_TEMPLATE=fedora-43-xfce
+declare -r _CONFIGDIR="$(dirname $0)/config"
+declare -r _UTILITYDIR="$(dirname $0)/utilities"
+declare -r _SOFTWAREDIR="$(dirname $0)/soft"
 
-declare _USB00="dom0:00_14.0"
-declare _USB01="dom0:04_00.0"
+declare -r _USB00="dom0:00_14.0"
+declare -r _USB01="dom0:04_00.0"
 
-declare __notifylevel=2
+declare __NOTIFYLEVEL=2
 
 source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../lib/qubes_functions"
 set -e
@@ -51,97 +51,99 @@ function list_vm_names () {
 
 
 function template_master () {
-    declare _templateconfig=$1
-    declare _name_parts 
+    declare -r _TEMPLATECONFIG=$1
+    declare -a _NAME_PARTS 
 
-    _name_parts=(${_templateconfig//:/ })
-    echo "${_name_parts[0]}"
+    _NAME_PARTS=(${_TEMPLATECONFIG//:/ })
+    echo "${_NAME_PARTS[0]}"
 }
 
 
 
 function template_name () {
-    declare _templateconfig=$1
-    declare _name_parts 
+    declare -r _TEMPLATECONFIG=$1
+    declare -a _NAME_PARTS 
 
-    _name_parts=(${_templateconfig//:/ })
-    if [ -z "${_name_parts[1]}" ]; then
-        echo "${_name_parts[0]}"
+    _NAME_PARTS=(${_TEMPLATECONFIG//:/ })
+    if [ -z "${_NAME_PARTS[1]}" ]; then
+        echo "${_NAME_PARTS[0]}"
     else
-        echo "${_name_parts[0]}-${_name_parts[1]}"
+        echo "${_NAME_PARTS[0]}-${_NAME_PARTS[1]}"
     fi
 }
 
 
 function template_size () {
-    declare _templateconfig=$1
-    declare _name_parts 
+    declare -r _TEMPLATECONFIG=$1
+    declare -a _NAME_PARTS 
 
-    _name_parts=(${_templateconfig//:/ })
-    echo "${_name_parts[2]}"
+    _NAME_PARTS=(${_TEMPLATECONFIG//:/ })
+    echo "${_NAME_PARTS[2]}"
 }
 
 
 function create_all_templates () {
-    declare _vm
-    declare _softwarelist
+    declare _VM
+    declare _SOFTWARELIST
+    declare _TEMPLATECONFIG
+    declare _TEMPLATE
 
     notify 2 "--create_all_templates"
-    for _vm in "${!VM_TEMPLATE_NAMES[@]}"; do
-        _templateconfig=${VM_TEMPLATE_NAMES[$_vm]}
-        _softwarelist=${VM_SOFT[$_vm]}
-        _template=$(template_name $_templateconfig)
+    for _VM in "${!VM_TEMPLATE_NAMES[@]}"; do
+        _TEMPLATECONFIG=${VM_TEMPLATE_NAMES[$_VM]}
+        _SOFTWARELIST=${VM_SOFT[$_VM]}
+        _TEMPLATE=$(template_name $_TEMPLATECONFIG)
 
-        if create_template $_templateconfig $_softwarelist; then
-            template_install_additions $_vm
+        if create_template $_TEMPLATECONFIG $_SOFTWARELIST; then
+            template_install_additions $_VM
         fi
-	qvm-shutdown --wait $_template
+	qvm-shutdown --wait $_TEMPLATE
     done
 
 }
 
 
 function update_all_templates () {
-    declare _vm 
-    declare _templateconfig
-    declare _templatename
-    declare _softwarelist
+    declare _VM 
+    declare _TEMPLATECONFIG
+    declare _TEMPLATENAME
+    declare _SOFTWARELIST
 
     notify 2 "--update_all_templates"
-    for _vm in "${!VM_TEMPLATE_NAMES[@]}"; do
-        _templateconfig=${VM_TEMPLATE_NAMES[$_vm]}
-        _templatename=$(template_name $_templateconfig)
-        _softwarelist=${VM_SOFT[$_vm]}
+    for _VM in "${!VM_TEMPLATE_NAMES[@]}"; do
+        _TEMPLATECONFIG=${VM_TEMPLATE_NAMES[$_VM]}
+        _TEMPLATENAME=$(template_name $_TEMPLATECONFIG)
+        _SOFTWARELIST=${VM_SOFT[$_VM]}
 
-        qube_update $_templatename
-        qube_install_software $_templatename $_softwarelist
-        qvm-shutdown --wait $_templatename
+        qube_update $_TEMPLATENAME
+        qube_install_software $_TEMPLATENAME $_SOFTWARELIST
+        qvm-shutdown --wait $_TEMPLATENAME
     done
 
 }
 
 
 function create_template () {
-    declare _templateconfig=$1
-    declare _software=$2
-    declare _master=$(template_master $_templateconfig)
-    declare _template=$(template_name $_templateconfig)
-    declare _template_size=$(template_size $_templateconfig)
+    declare -r _TEMPLATECONFIG=$1
+    declare -r _SOFTWARE=$2
+    declare -r _MASTER=$(template_master $_TEMPLATECONFIG)
+    declare -r _TEMPLATE=$(template_name $_TEMPLATECONFIG)
+    declare -r _TEMPLATE_SIZE=$(template_size $_TEMPLATECONFIG)
 
-    notify 1 "--create_template : _template:$_template, _software:$_software"
+    notify 1 "--create_template : _TEMPLATE:$_TEMPLATE, _SOFTWARE:$_SOFTWARE"
     
-    if qube_exists $_template; then
-        notify 2 "--create_template : exists _template:$_template"
+    if qube_exists $_TEMPLATE; then
+        notify 2 "--create_template : exists _TEMPLATE:$_TEMPLATE"
         return 1  #false
 
     else
-        notify 2 "--create_template : creating _template:$_template"
-        qvm-clone $_master $_template
-        if [ -n "$_template_size" ]; then
-            qvm-volume extend $_template:root "${_template_size}GB"
+        notify 2 "--create_template : creating _TEMPLATE:$_TEMPLATE"
+        qvm-clone $_MASTER $_TEMPLATE
+        if [ -n "$_TEMPLATE_SIZE" ]; then
+            qvm-volume extend $_TEMPLATE:root "${_TEMPLATE_SIZE}GB"
         fi
-        qube_update $_template
-        qube_install_software $_template $_software
+        qube_update $_TEMPLATE
+        qube_install_software $_TEMPLATE $_SOFTWARE
 
     fi
 
@@ -149,12 +151,12 @@ function create_template () {
 
 
 function template_install_additions () {
-    declare _vm=$1
-    declare _templateconfig=${VM_TEMPLATE_NAMES[$_vm]}
-    declare _templatename=$(template_name $_templateconfig)
+    declare -r _VM=$1
+    declare -r _TEMPLATECONFIG=${VM_TEMPLATE_NAMES[$_VM]}
+    declare -r _TEMPLATENAME=$(template_name $_TEMPLATECONFIG)
 
-    notify 2 "--template_install_additions: $_templatename"
-    case $_vm in
+    notify 2 "--template_install_additions: $_TEMPLATENAME"
+    case $_VM in
         debian)
             # base template - no additions
             ;;
@@ -162,37 +164,37 @@ function template_install_additions () {
             # base template - no additions
             ;;
         congy)
-            build_congy_template $_templatename
+            build_congy_template $_TEMPLATENAME
             ;;
         dev)
-            build_dev_template $_templatename
+            build_dev_template $_TEMPLATENAME
             ;;
         disp)
-            build_disp_template $_templatename
+            build_disp_template $_TEMPLATENAME
             ;;
         media)
-            build_media_template $_templatename
+            build_media_template $_TEMPLATENAME
             ;;
         min)
-            build_min_template $_templatename
+            build_min_template $_TEMPLATENAME
             ;;
         plus)
-            build_plus_template $_templatename
+            build_plus_template $_TEMPLATENAME
             ;;
         printer)
-            build_printer_template $_templatename
+            build_printer_template $_TEMPLATENAME
             ;;
         usb)
-            build_usb_template $_templatename
+            build_usb_template $_TEMPLATENAME
             ;;
         vpn)
-            build_vpn_template $_templatename
+            build_vpn_template $_TEMPLATENAME
             ;;
         zoom)
-            build_zoom_template $_templatename
+            build_zoom_template $_TEMPLATENAME
             ;;
         *)
-            echo "ERROR: template_install_additions: unknown vm $_templatename"
+            echo "ERROR: template_install_additions: unknown vm $_TEMPLATENAME"
             exit 1
             ;;
     esac
@@ -206,31 +208,31 @@ function template_install_additions () {
 
 
 function create_all_appvms () {
-    declare _templatevm=$1
-    declare _appvm 
-    declare _appconfig
-    declare _configs
-    declare _templatename
+    declare -r _TEMPLATEVM=$1
+    declare _APPVM 
+    declare _APPCONFIG
+    declare -a _CONFIGS
+    declare _TEMPLATENAME
 
-    notify 2 "--create_all_appvms, _template:$_templatevm"
-    if [[ "$_templatevm" == "all" ]]; then
-        for _appvm in "${!VM_CONFIG[@]}"; do
-            if create_appvm $_appvm ${VM_CONFIG[$_appvm]}; then
-                appvm_install_additions $_appvm
+    notify 2 "--create_all_appvms, _TEMPLATE:$_TEMPLATEVM"
+    if [[ "$_TEMPLATEVM" == "all" ]]; then
+        for _APPVM in "${!VM_CONFIG[@]}"; do
+            if create_appvm $_APPVM ${VM_CONFIG[$_APPVM]}; then
+                appvm_install_additions $_APPVM
             fi
-            qvm-shutdown --wait $_appvm
+            qvm-shutdown --wait $_APPVM
         done
     else
-        for _appvm in "${!VM_CONFIG[@]}"; do
-            _appconfig=${VM_CONFIG[$_appvm]}
-            _configs=(${_appconfig//;/ })
-            _templatename="${_configs[1]}"
+        for _APPVM in "${!VM_CONFIG[@]}"; do
+            _APPCONFIG=${VM_CONFIG[$_APPVM]}
+            _CONFIGS=(${_APPCONFIG//;/ })
+            _TEMPLATENAME="${_CONFIGS[1]}"
 
-            if [[ "${VM_TEMPLATE_NAMES[$_templatevm]}" == "$_templatename" ]]; then
-                if create_appvm $_appvm ${VM_CONFIG[$_appvm]}; then
-                    appvm_install_additions $_appvm
+            if [[ "${VM_TEMPLATE_NAMES[$_TEMPLATEVM]}" == "$_TEMPLATENAME" ]]; then
+                if create_appvm $_APPVM ${VM_CONFIG[$_APPVM]}; then
+                    appvm_install_additions $_APPVM
                 fi
-	        qvm-shutdown --wait $_appvm
+	        qvm-shutdown --wait $_APPVM
             fi
         done
     fi
@@ -239,57 +241,57 @@ function create_all_appvms () {
 
 
 function create_appvm () {
-    declare _appvm=$1
-    declare _configs=(${2//;/ })
-    declare _vmtype=${_configs[0]}
-    declare _templatename=$(template_name ${_configs[1]})
-    declare _vmlabel=${_configs[2]}
-    declare _maxmem=${_configs[3]}
-    declare _mem=${_configs[4]}
-    declare _storage=${_configs[5]}
-    declare _vcpu=${_configs[6]}
-    declare _netvm=${_configs[7]}
-    declare _disp=${_configs[8]}
-    declare _standalone=${_configs[9]}
+    declare -r _APPVM=$1
+    declare -ra _CONFIGS=(${2//;/ })
+    declare _VMTYPE=${_CONFIGS[0]}
+    declare -r _TEMPLATENAME=$(template_name ${_CONFIGS[1]})
+    declare -r _VMLABEL=${_CONFIGS[2]}
+    declare -r _MAXMEM=${_CONFIGS[3]}
+    declare -r _MEM=${_CONFIGS[4]}
+    declare -r _STORAGE=${_CONFIGS[5]}
+    declare -r _VCPU=${_CONFIGS[6]}
+    declare -r _NETVM=${_CONFIGS[7]}
+    declare -r _DISP=${_CONFIGS[8]}
+    declare -r _STANDALONE=${_CONFIGS[9]}
 
     # 0 type;1 template;2 lable;3 maxmem;4 memory;
     # 5 storage;6 vCPUs;7 network;8 disp"
     # 9 standalone
 
-    notify 2 "--create_appvm _appvm:$_appvm ${_configs[@]}"
+    notify 2 "--create_appvm _APPVM:$_APPVM ${_CONFIGS[@]}"
 
-    if [[ $(qube_exists $_appvm) ]]; then
-        notify 2 "--create_appvm: exists _template:$_appvm"
+    if [[ $(qube_exists $_APPVM) ]]; then
+        notify 2 "--create_appvm: exists _TEMPLATE:$_APPVM"
         return 1  #false
 
     else
-        if [[ $_standalone -eq 1 ]]; then
-            _vmtype="StandaloneVM"
+        if [[ $_STANDALONE -eq 1 ]]; then
+            _VMTYPE="StandaloneVM"
         fi
 
         qvm-create \
-            --class $_vmtype \
-            --template $_templatename \
-            --label $_vmlabel \
-            --prop=maxmem=$_maxmem \
-            --prop=memory=$_mem \
-            --prop=vcpus=$_vcpu \
-            $_appvm
+            --class $_VMTYPE \
+            --template $_TEMPLATENAME \
+            --label $_VMLABEL \
+            --prop=maxmem=$_MAXMEM \
+            --prop=memory=$_MEM \
+            --prop=vcpus=$_VCPU \
+            $_APPVM
 
-        qvm-prefs $_appvm qrexec_timeout 200
+        qvm-prefs $_APPVM qrexec_timeout 200
 
-        if [[ $_storage != "x" ]]; then
-            qvm-volume extend $_appvm:private ${_storage}mb
+        if [[ $_STORAGE != "x" ]]; then
+            qvm-volume extend $_APPVM:private ${_STORAGE}mb
         fi
         
-        if [[ $_netvm == "x" ]]; then
-            qvm-prefs $_appvm netvm ""
+        if [[ $_NETVM == "x" ]]; then
+            qvm-prefs $_APPVM netvm ""
         else
-            qvm-prefs $_appvm netvm $_netvm 
+            qvm-prefs $_APPVM netvm $_NETVM 
         fi
         
-        if [[ $_disp -eq "1" ]]; then
-            qvm-prefs $_appvm template_for_dispvms True
+        if [[ $_DISP -eq "1" ]]; then
+            qvm-prefs $_APPVM template_for_dispvms True
         fi
     fi
 }
@@ -297,75 +299,75 @@ function create_appvm () {
 
 
 function appvm_install_additions () {
-    declare _appvm=$1
+    declare -r _APPVM=$1
 
-    notify 2 "--appvm_install_additions: $_appvm"
-    case $_appvm in
+    notify 2 "--appvm_install_additions: $_APPVM"
+    case $_APPVM in
         congy)
-            build_congy_appvm $_appvm
+            build_congy_appvm $_APPVM
             ;;
         dev)
-            build_dev_appvm $_appvm
+            build_dev_appvm $_APPVM
             ;;
         study)
-            build_dev_appvm $_appvm
+            build_dev_appvm $_APPVM
             ;;
         email)
-            build_email_appvm $_appvm
+            build_email_appvm $_APPVM
             ;;
         epub)
-            build_epub_appvm $_appvm
+            build_epub_appvm $_APPVM
             ;;
         fedora-disp)
-            build_fedoradisp_appvm $_appvm
+            build_fedoradisp_appvm $_APPVM
             ;;
         fedora-disp-big)
-            build_fedoradisp_appvm $_appvm
+            build_fedoradisp_appvm $_APPVM
             ;;
         files)
-            build_files_appvm $_appvm
+            build_files_appvm $_APPVM
             ;;
         fin)
-            build_fin_appvm $_appvm
+            build_fin_appvm $_APPVM
             ;;
         gpg)
-            build_gpg_appvm $_appvm
+            build_gpg_appvm $_APPVM
             ;;
         media)
-            build_media_appvm $_appvm
+            build_media_appvm $_APPVM
             ;;
         printer)
-            build_printer_appvm $_appvm
+            build_printer_appvm $_APPVM
             ;;
         slack)
-            build_slack_appvm $_appvm
+            build_slack_appvm $_APPVM
             ;;
         sys-vpn-ca)
-            build_vpnca $_appvm
+            build_vpnca $_APPVM
             ;;
         sys-vpn-ro)
-            build_vpnro $_appvm
+            build_vpnro $_APPVM
             ;;
         vpn-disp)
-            build_vpn_disp $_appvm
+            build_vpn_disp $_APPVM
             ;;
         vpn-disp-big)
-            build_vpn_disp $_appvm
+            build_vpn_disp $_APPVM
             ;;
         work)
-            build_work_appvm $_appvm
+            build_work_appvm $_APPVM
             ;;
         plus-disp)
-            build_plus_disp $_appvm
+            build_plus_disp $_APPVM
             ;;
         picarro)
-            build_picarro_appvm $_appvm
+            build_picarro_appvm $_APPVM
             ;;
         zoom)
-            build_zoom_appvm $_appvm
+            build_zoom_appvm $_APPVM
             ;;
         *)
-            echo "ERROR: appvm_install_additions: unknown vm $_appvm"
+            echo "ERROR: appvm_install_additions: unknown vm $_APPVM"
             exit 1
             ;;
     esac
@@ -373,109 +375,112 @@ function appvm_install_additions () {
 
 
 function config_imagemagick () {
-    declare _vm=$1
-    notify 2 "--config_ImageMagick _appvm:$_vm"
+    declare -r _VM=$1
+    notify 2 "--config_ImageMagick _APPVM:$_VM"
 
     #qvm-run \
-    #    $__qvm_run_options \
+    #    $__QVM_RUN_OPTIONS \
     #    -u root \
-    #    $_vm \
+    #    $_VM \
 	#	"sed -i \"/<\!--/b; s/^.*PDF.*$/<\!-- & -->/\" /etc/ImageMagick-6/policy.xml"
 }
 
 
 function config_template_nemo () {
-    declare _vm=$1
-    declare _nemoconfigdir="/usr/share/nemo/actions"
+    declare -r _VM=$1
+    declare -r _NEMOCONFIGDIR="/usr/share/nemo/actions"
 
     qube_copy_file \
-        $_vm \
+        $_VM \
         "root" \
         "$_CONFIGDIR/nemo/copy_to_vm.nemo_action" \
-        "$_nemoconfigdir/copy_to_vm.nemo_action"
+        "$_NEMOCONFIGDIR/copy_to_vm.nemo_action"
     qube_copy_file \
-        $_vm \
+        $_VM \
         "root" \
         "$_CONFIGDIR/nemo/move_to_vm.nemo_action" \
-        "$_nemoconfigdir/move_to_vm.nemo_action"
+        "$_NEMOCONFIGDIR/move_to_vm.nemo_action"
 }
 
 
 function config_template_firefox () {
-    declare _vm=$1
-    declare _firefoxdir
-    declare _f
+    declare -r _VM=$1
+    declare _FIREFOXDIR
+    declare _F
+    declare _OSTYPE
+    declare _FIREFOXCONFIGDIR
 
-    notify 2 "--config_firefox _appvm:$_vm"
+    notify 2 "--config_firefox _APPVM:$_VM"
 
-    _ostype=$( qube_get_distribution $_vm )
+    _OSTYPE=$( qube_get_distribution $_VM )
 
-    case $_ostype in
+    case $_OSTYPE in
         "debian")
-            _firefoxdir="/etc/firefox-esr"
+            _FIREFOXDIR="/etc/firefox-esr"
             qube_copy_file \
-                $_vm \
+                $_VM \
                 "root" \
                 "$_CONFIGDIR/firefox/debian-syspref.js" \
-                "$_firefoxdir/syspref.js"
+                "$_FIREFOXDIR/syspref.js"
             ;;
 
         "fedora")
-            _firefoxdir="/etc/firefox"
-            _firefoxconfigdir="/usr/lib64/firefox/browser/defaults/preferences"
+            _FIREFOXDIR="/etc/firefox"
+            _FIREFOXCONFIGDIR="/usr/lib64/firefox/browser/defaults/preferences"
             qube_copy_file \
-                $_vm \
+                $_VM \
                 "root" \
                 "$_CONFIGDIR/firefox/fedora-syspref.js" \
-                "$_firefoxconfigdir/syspref.js"
+                "$_FIREFOXCONFIGDIR/syspref.js"
             echo "-- copy config"
 
             qvm-run \
-                $__qvm_run_options \
+                $__QVM_RUN_OPTIONS \
                 -u root \
-                "$_vm" \
-                "mv $_firefoxconfigdir/firefox-redhat-default-prefs.js $_firefoxconfigdir/firefox-redhat-default-prefs.js.old"
+                "$_VM" \
+                "mv $_FIREFOXCONFIGDIR/firefox-redhat-default-prefs.js $_FIREFOXCONFIGDIR/firefox-redhat-default-prefs.js.old"
             echo "-- move old prefs"
             ;;
 
         *)
-            notify 0 "ERROR: qube_update: unknown OStype:$_ostype"
+            notify 0 "ERROR: qube_update: unknown OStype:$_OSTYPE"
             exit 1
             ;;
     esac
 
     qube_copy_file \
-        $_vm \
+        $_VM \
         "root" \
         "$_CONFIGDIR/firefox/bookmarks.html" \
-        "$_firefoxdir/bookmarks.html"
+        "$_FIREFOXDIR/bookmarks.html"
     echo "-- copy bookmarks"
 }
 
 
 
 function config_user_firefox () {
-    declare _appvm=$1
-    declare _commands
+    declare -r _APPVM=$1
+    declare _COMMANDS
 
-    notify 2 "--config_firefox_addons _appvm:$_appvm"
+    notify 2 "--config_firefox_addons _APPVM:$_APPVM"
 
 }
 
 
 
 function config_user () {
-    declare _appvm=$1
-    declare _commands
-    declare _filename
-    declare _lines
+    declare -r _APPVM=$1
+    declare _COMMANDS
+    declare _FILENAME
+    declare _LINES
+    declare _F
 
-    notify 2 "--config_user _appvm:$_appvm"
-    qvm-start --skip-if-running $_appvm
+    notify 2 "--config_user _APPVM:$_APPVM"
+    qvm-start --skip-if-running $_APPVM
     sleep 1
 
     # nautilus config
-    _commands=$(cat <<EOF
+    _COMMANDS=$(cat <<EOF
         dconf write /org/gnome/nautilus/list-view/default-zoom-level \'small\'
         dconf write /org/gnome/nautilus/list-view/use-tree-view true
         dconf write /org/gnome/nautilus/preferences/default-folder-viewer \'list-view\'
@@ -486,9 +491,9 @@ function config_user () {
 EOF
 )
 
-    qube_run_commands $_appvm "user" "$_commands"
+    qube_run_commands $_APPVM "user" "$_COMMANDS"
 
-    _lines=$(cat <<EOF
+    _LINES=$(cat <<EOF
 alias rm="rm -i"
 alias trash="gio trash"
 alias pvc="python3.7 -m venv venv"
@@ -501,21 +506,21 @@ export GOPATH=$HOME/go
 EOF
 )
     qube_append_file \
-        $_appvm \
+        $_APPVM \
         "user" \
         "/home/user/.bashrc" \
-        "$_lines"
+        "$_LINES"
 
-    for _f in \
+    for _F in \
         _vimrc \
         _screenrc ;
     do
-        _filename=$(echo $_f | tr '_' '.')
+        _FILENAME=$(echo $_F | tr '_' '.')
         qube_copy_file \
-            $_appvm \
+            $_APPVM \
             "user" \
-            "$_CONFIGDIR/dotfiles/$_f" \
-            "/home/user/$_filename"
+            "$_CONFIGDIR/dotfiles/$_F" \
+            "/home/user/$_FILENAME"
     done
 }
 
@@ -526,54 +531,54 @@ EOF
 #
 
 function build_dev_template () {
-    declare _vm=$1
+    declare -r _VM=$1
 
-    config_template_firefox $_vm
-    config_template_nemo $_vm
+    config_template_firefox $_VM
+    config_template_nemo $_VM
 
-    qube_remove_incomming $_vm
-    qvm-shutdown --wait $_vm
+    qube_remove_incomming $_VM
+    qvm-shutdown --wait $_VM
 }
 
 
 
 function build_dev_appvm () {
-    declare _vm=$1
-    declare _f
-    declare _lines
+    declare -r _VM=$1
+    declare _F
+    declare _LINES
 
-    notify 2 "--build_dev_appvm $_vm"
+    notify 2 "--build_dev_appvm $_VM"
 
-    qvm-start --skip-if-running $_vm
+    qvm-start --skip-if-running $_VM
     sleep 1
 
-    config_user $_vm
-    config_user_firefox $_vm
+    config_user $_VM
+    config_user_firefox $_VM
 
-    for _f in \
+    for _F in \
         appendPDF \
         doublePDF \
         img2pdf \
         randomChars.py ;
     do
         qube_copy_file \
-            $_vm \
+            $_VM \
             "root" \
-            "$_UTILITYDIR/$_f" \
-            "/usr/local/bin/$_f"
+            "$_UTILITYDIR/$_F" \
+            "/usr/local/bin/$_F"
     done
-    for _f in \
+    for _F in \
         python3_install \
         go_install; 
     do
         qube_copy_file \
-            $_vm \
+            $_VM \
             "user" \
-            "$_CONFIGDIR/$_f" \
-            "/home/user/$_f"
+            "$_CONFIGDIR/$_F" \
+            "/home/user/$_F"
     done
 
-    _lines=$(cat <<EOF
+    _LINES=$(cat <<EOF
 [user]
 name = Andrew Ross
 email = 
@@ -592,402 +597,408 @@ verbose = true
 EOF
 )
     qube_append_file \
-        $_vm \
+        $_VM \
         "root" \
         "/home/user/.gitconfig" \
-        "$_lines"
+        "$_LINES"
 
-    qube_remove_incomming $_vm
-    qvm-shutdown --wait $_vm
+    qube_remove_incomming $_VM
+    qvm-shutdown --wait $_VM
 }
 
 
 
 function build_zoom_appvm () {
-    declare _vm=$1
+    declare -r _VM=$1
 
-    qvm-prefs $_vm virt_mode hvm
+    qvm-prefs $_VM virt_mode hvm
 
-    config_user $_vm
-    config_user_firefox $_vm
+    config_user $_VM
+    config_user_firefox $_VM
     qube_copy_file \
-        $_vm \
+        $_VM \
         "user" \
         "$_UTILITYDIR/debInstall" \
         "/home/user/Downloads/debInstall"
 
-    qube_remove_incomming $_vm
-    qvm-shutdown --wait $_vm
+    qube_remove_incomming $_VM
+    qvm-shutdown --wait $_VM
 }
 
 
 
 function build_congy_template () {
-    declare _vm=$1
-    declare _debpath
-    declare _deb
+    declare -r _VM=$1
+    declare _DEBPATH
+    declare _DEB
+    declare _F
 
-    notify 2 "--create_congy_template: $_vm"
+    notify 2 "--create_congy_template: $_VM"
 
-    config_template_firefox $_vm
-    config_template_nemo $_vm
+    config_template_firefox $_VM
+    config_template_nemo $_VM
 
-    for _f in \
+    for _F in \
         google \
         slack ;
     do
-        _debpath=$(ls -t $_SOFTWARE/$_f* | head -1)
-        _deb=$(basename $_debpath)
+        _DEBPATH=$(ls -t $_SOFTWAREDIR/$_F* | head -1)
+        _DEB=$(basename $_DEBPATH)
         qube_copy_file \
-            $_vm \
+            $_VM \
             "root" \
-            "$_SOFTWARE/$_deb" \
-            "/tmp/$_deb"
+            "$_SOFTWAREDIR/$_DEB" \
+            "/tmp/$_DEB"
         qvm-run \
-            $__qvm_run_options \
+            $__QVM_RUN_OPTIONS \
             -u root \
-            $_vm \
-            "dpkg -i /tmp/$_deb" || true
+            $_VM \
+            "dpkg -i /tmp/$_DEB" || true
     done
     qvm-run \
-        $__qvm_run_options \
+        $__QVM_RUN_OPTIONS \
         -u root \
-        $_vm \
+        $_VM \
         "sudo apt-get install -yf"
 
-    qube_remove_incomming $_vm
-    qvm-shutdown --wait $_vm
+    qube_remove_incomming $_VM
+    qvm-shutdown --wait $_VM
 }
 
 
 
 function build_congy_appvm () {
-    declare _vm=$1
-    declare _bashlines
-    declare _commands
+    declare -r _VM=$1
+    declare _BASHLINES
+    declare _COMMANDS
 
-    qvm-prefs $_vm virt_mode hvm 
+    qvm-prefs $_VM virt_mode hvm 
 
-    config_user $_vm
-    config_user_firefox $_vm
+    config_user $_VM
+    config_user_firefox $_VM
 
-    _commands=$(cat <<EOF
+    _COMMANDS=$(cat <<EOF
         mkdir -p /rw/config/qubes-bind-dirs.d
         mkdir -p /etc/openfortivpn
 EOF
 )
-    qube_run_commands $_vm "root" "$_commands"
+    qube_run_commands $_VM "root" "$_COMMANDS"
 
     qube_copy_file \
-        $_vm \
+        $_VM \
         "user" \
         "$_CONFIGDIR/congy/vpn.config.secret" \
         "/home/user/config"
 
     qube_copy_file \
-        $_vm \
+        $_VM \
         "root" \
         "$_CONFIGDIR/congy/50_user.conf" \
         "/rw/config/qubes-bind-dirs.d/50_user.conf"
 
-    _bashlines=$(cat <<EOF
+    _BASHLINES=$(cat <<EOF
         alias aross-d1="sudo mount -t cifs -o username=aross //aross-d1.congruex.com/c$/Users/aross/Downloads /home/user/mounts/aross-d1 -o uid=1000,gid=1000"
         alias um-aross-d1="sudo umount /home/user/mounts/aross-d1"
 
 EOF
 )
     qube_append_file \
-        $_appvm \
+        $_APPVM \
         "user" \
         "/home/user/.bashrc" \
-        "$_bashlines"
+        "$_BASHLINES"
 
-    qube_remove_incomming $_vm
-    qvm-shutdown --wait $_vm
+    qube_remove_incomming $_VM
+    qvm-shutdown --wait $_VM
 }
 
 
 
 function build_disp_template () {
-    declare _vm=$1
+    declare -r _VM=$1
 
-    config_template_firefox $_vm
+    config_template_firefox $_VM
 
-    qube_remove_incomming $_vm
-    qvm-shutdown --wait $_vm
+    qube_remove_incomming $_VM
+    qvm-shutdown --wait $_VM
 }
 
 
 function build_fedoradisp_appvm () {
-    declare _vm=$1
+    declare -r _VM=$1
 
-    config_user $_vm
+    config_user $_VM
 
-    qube_remove_incomming $_vm
-    qvm-shutdown --wait $_vm
-    qvm-features $_vm appmenus-dispvm 1
+    qube_remove_incomming $_VM
+    qvm-shutdown --wait $_VM
+    qvm-features $_VM appmenus-dispvm 1
 }
 
 
 function build_media_template () {
-    declare _vm=$1
+    declare -r _VM=$1
 
-    config_template_firefox $_vm
-    config_template_nemo $_vm
+    config_template_firefox $_VM
+    config_template_nemo $_VM
 
-    qube_remove_incomming $_vm
-    qvm-shutdown --wait $_vm
+    qube_remove_incomming $_VM
+    qvm-shutdown --wait $_VM
 }
 
 function build_media_appvm () {
-    declare _vm=$1
+    declare -r _VM=$1
 
-    config_user $_vm
+    config_user $_VM
 
-    qube_remove_incomming $_vm
-    qvm-shutdown --wait $_vm
+    qube_remove_incomming $_VM
+    qvm-shutdown --wait $_VM
 }
 
 
 function build_min_template () {
-    declare _vm=$1
+    declare -r _VM=$1
 
     # config for thunderbird dates
-#    _commands=$(cat <<EOF
+#    _COMMANDS=$(cat <<EOF
 #        ln -s /usr/share/i18n/locales/en_DK /usr/share/i18n/locales/en_SE
 #        echo 'en_SE.UTF-8 UTF-8' | tee -a /etc/locale.gen
 #        locale-gen
 #EOF
 #)
 #    qube_run_commands \
-#        $_vm \
+#        $_VM \
 #        "root" \
-#        "$_commands"
+#        "$_COMMANDS"
 
-    config_template_nemo $_vm
-    qube_remove_incomming $_vm
-    qvm-shutdown --wait $_vm
+    config_template_nemo $_VM
+    qube_remove_incomming $_VM
+    qvm-shutdown --wait $_VM
 }
 
 function build_email_appvm () {
-    declare _vm=$1
+    declare -r _VM=$1
 
-#    for _f in \
+#    for _F in \
 #        thunderbird_timefix ;
 #    do
 #        qube_copy_file \
-#            $_vm \
+#            $_VM \
 #            "root" \
-#            "$_CONFIGDIR/email/$_f" \
-#            "/usr/local/bin/$_f"
+#            "$_CONFIGDIR/email/$_F" \
+#            "/usr/local/bin/$_F"
 #    done
 
-    build_min_appvm $_vm
+    build_min_appvm $_VM
 
-    qube_remove_incomming $_vm
-    qvm-shutdown --wait $_vm
+    qube_remove_incomming $_VM
+    qvm-shutdown --wait $_VM
 }
 
 function build_files_appvm () {
-    declare _vm=$1
+    declare -r _VM=$1
 
-    build_min_appvm $_vm
+    build_min_appvm $_VM
 
-    qube_remove_incomming $_vm
-    qvm-shutdown --wait $_vm
+    qube_remove_incomming $_VM
+    qvm-shutdown --wait $_VM
 }
 
 function build_fin_appvm () {
-    declare _vm=$1
+    declare -r _VM=$1
+    declare _F
 
-    for _f in \
+    for _F in \
         mntv ;
     do
         qube_copy_file \
-            $_vm \
+            $_VM \
             "root" \
-            "$_UTILITYDIR/$_f" \
-            "/usr/local/bin/$_f"
+            "$_UTILITYDIR/$_F" \
+            "/usr/local/bin/$_F"
     done
 
-    build_min_appvm $_vm
+    build_min_appvm $_VM
 
-    qube_remove_incomming $_vm
-    qvm-shutdown --wait $_vm
+    qube_remove_incomming $_VM
+    qvm-shutdown --wait $_VM
 }
 
 function build_gpg_appvm () {
     # https://www.qubes-os.org/doc/split-gpg/
-    declare _vm=$1
+    declare -r _VM=$1
 
     qube_append_file \
-        $_vm \
+        $_VM \
         "user" \
         "/home/user/.bash_profile" \
         "export QUBES_GPG_AUTOACCEPT=10800"
 
-    build_min_appvm $_vm
+    build_min_appvm $_VM
 
-    qube_remove_incomming $_vm
-    qvm-shutdown --wait $_vm
+    qube_remove_incomming $_VM
+    qvm-shutdown --wait $_VM
 }
 
 function build_min_appvm () {
-    declare _vm=$1
+    declare -r _VM=$1
+    declare _F
 
-    config_user $_vm
+    config_user $_VM
 
-    for _f in \
+    for _F in \
         appendPDF \
         doublePDF \
         img2pdf \
         randomChars.py; 
     do
         qube_copy_file \
-            $_vm \
+            $_VM \
             "root" \
-            "$_UTILITYDIR/$_f" \
-            "/usr/local/bin/$_f"
+            "$_UTILITYDIR/$_F" \
+            "/usr/local/bin/$_F"
     done
 
 }
 
 
 function build_plus_template () {
-    declare _vm=$1
+    declare -r _VM=$1
 
-    config_template_firefox $_vm
-    config_imagemagick $_vm
-    config_template_nemo $_vm
+    config_template_firefox $_VM
+    config_imagemagick $_VM
+    config_template_nemo $_VM
 
-    qube_remove_incomming $_vm
-    qvm-shutdown --wait $_vm
+    qube_remove_incomming $_VM
+    qvm-shutdown --wait $_VM
 }
 
 
 function build_epub_appvm () {
-    declare _vm=$1
+    declare -r _VM=$1
+    declare _F
 
-    config_user $_vm
+    config_user $_VM
 
-    for _f in \
+    for _F in \
         appendPDF \
         doublePDF \
         img2pdf \
         randomChars.py; 
     do
         qube_copy_file \
-            $_vm \
+            $_VM \
             "root" \
-            "$_UTILITYDIR/$_f" \
-            "/usr/local/bin/$_f"
+            "$_UTILITYDIR/$_F" \
+            "/usr/local/bin/$_F"
     done
 
-    qube_remove_incomming $_vm
-    qvm-shutdown --wait $_vm
+    qube_remove_incomming $_VM
+    qvm-shutdown --wait $_VM
 }
 
 
 function build_slack_appvm () {
-    declare _vm=$1
+    declare -r _VM=$1
 
-    config_user $_vm
+    config_user $_VM
 
-    qube_remove_incomming $_vm
-    qvm-shutdown --wait $_vm
+    qube_remove_incomming $_VM
+    qvm-shutdown --wait $_VM
 }
 
 
 function build_picarro_appvm () {
-    declare _vm=$1
+    declare -r _VM=$1
 
-    config_user $_vm
+    config_user $_VM
 
-    qube_remove_incomming $_vm
-    qvm-shutdown --wait $_vm
+    qube_remove_incomming $_VM
+    qvm-shutdown --wait $_VM
 }
 
 
 function build_work_appvm () {
-    declare _vm=$1
+    declare -r _VM=$1
+    declare _F
 
-    config_user $_vm
+    config_user $_VM
 
-    for _f in \
+    for _F in \
         appendPDF \
         doublePDF \
         img2pdf \
         randomChars.py; 
     do
         qube_copy_file \
-            $_vm \
+            $_VM \
             "root" \
-            "$_UTILITYDIR/$_f" \
-            "/usr/local/bin/$_f"
+            "$_UTILITYDIR/$_F" \
+            "/usr/local/bin/$_F"
     done
 
-    qube_remove_incomming $_vm
-    qvm-shutdown --wait $_vm
+    qube_remove_incomming $_VM
+    qvm-shutdown --wait $_VM
 }
 
 
 function build_plus_disp () {
-    declare _vm=$1
+    declare -r _VM=$1
+    declare _F
 
-    config_user $_vm
+    config_user $_VM
 
-    for _f in \
+    for _F in \
         appendPDF \
         doublePDF \
         img2pdf \
         randomChars.py; 
     do
         qube_copy_file \
-            $_vm \
+            $_VM \
             "root" \
-            "$_UTILITYDIR/$_f" \
-            "/usr/local/bin/$_f"
+            "$_UTILITYDIR/$_F" \
+            "/usr/local/bin/$_F"
     done
 
-    qube_remove_incomming $_vm
-    qvm-shutdown --wait $_vm
-    qvm-features $_vm appmenus-dispvm 1
+    qube_remove_incomming $_VM
+    qvm-shutdown --wait $_VM
+    qvm-features $_VM appmenus-dispvm 1
 }
 
 
 function build_printer_template () {
-    declare _vm=$1
-    declare _tgzpath
-    declare _print_tgz
-    declare _print_sh
-    declare _commands
+    declare -r _VM=$1
+    declare _TGZPATH
+    declare _PRINT_TGZ
+    declare _PRINT_SH
+    declare _COMMANDS
 
-    notify 2 "--build_printer_template: _vm:$_vm"
+    notify 2 "--build_printer_template: _VM:$_VM"
 
-    config_template_firefox $_vm
-    config_imagemagick $_vm
+    config_template_firefox $_VM
+    config_imagemagick $_VM
 
-    qvm-service --enable $_vm cups
-    #qvm-prefs $_vm netvm "sys-firewall"
+    qvm-service --enable $_VM cups
+    #qvm-prefs $_VM netvm "sys-firewall"
 
-    _tgzpath=$(ls -t $_SOFTWARE/*brprint* | head -1)
-    _print_tgz=$(basename $_tgzpath)
-    _print_sh="${_print_tgz%.*}"
+    _TGZPATH=$(ls -t $_SOFTWAREDIR/*brprint* | head -1)
+    _PRINT_TGZ=$(basename $_TGZPATH)
+    _PRINT_SH="${_PRINT_TGZ%.*}"
 
-    qvm-copy-to-vm $_vm "$_SOFTWARE/$_print_tgz"
+    qvm-copy-to-vm $_VM "$_SOFTWAREDIR/$_PRINT_TGZ"
 
     notify 1 "--Install printer soft: model number MFCL2710DW"
 
-    _commands=$(cat <<EOF
-        gunzip /home/user/QubesIncoming/dom0/$_print_tgz
-        bash /home/user/QubesIncoming/dom0/$_print_sh
+    _COMMANDS=$(cat <<EOF
+        gunzip /home/user/QubesIncoming/dom0/$_PRINT_TGZ
+        bash /home/user/QubesIncoming/dom0/$_PRINT_SH
 EOF
 )
-    #qube_run_commands $_vm "root" "$_commands"
+    #qube_run_commands $_VM "root" "$_COMMANDS"
 
-    #qvm-prefs $_vm netvm ""
-    #qube_remove_incomming $_vm
-    qvm-shutdown --wait $_vm 
+    #qvm-prefs $_VM netvm ""
+    #qube_remove_incomming $_VM
+    qvm-shutdown --wait $_VM 
 
     # enable port policy
     echo "qubes.ConnectTCP  *  @anyvm  printer  allow  target=printer" \
@@ -1001,11 +1012,12 @@ EOF
 
 
 function build_printer_appvm () {
-    declare _vm=$1
+    declare -r _VM=$1
+    declare _F
 
-    config_user $_vm
+    config_user $_VM
 
-    for _f in \
+    for _F in \
         appendPDF \
         doublePDF \
         img2pdf \
@@ -1013,99 +1025,99 @@ function build_printer_appvm () {
         scanBro ;
     do
         qube_copy_file \
-            $_vm \
+            $_VM \
             "root" \
-            "$_UTILITYDIR/$_f" \
-            "/usr/local/bin/$_f"
+            "$_UTILITYDIR/$_F" \
+            "/usr/local/bin/$_F"
     done
 
-    qube_remove_incomming $_vm
-    qvm-shutdown --wait $_vm
-    qvm-features $_vm appmenus-dispvm 1
+    qube_remove_incomming $_VM
+    qvm-shutdown --wait $_VM
+    qvm-features $_VM appmenus-dispvm 1
 
-    qvm-service --enable $_vm cups
+    qvm-service --enable $_VM cups
 }
 
 
 function build_zoom_template () {
-    declare _vm=$1
+    declare -r _VM=$1
 
-    config_template_firefox $_vm
-    config_template_nemo $_vm
+    config_template_firefox $_VM
+    config_template_nemo $_VM
 
-    qube_remove_incomming $_vm
-    qvm-shutdown --wait $_vm
+    qube_remove_incomming $_VM
+    qvm-shutdown --wait $_VM
 }
 
 
 
 function build_vpn_template () {
-    declare _vm=$1
-    notify 2 "--build_vpn_template: _vm:$_vm"
+    declare -r _VM=$1
+    notify 2 "--build_vpn_template: _VM:$_VM"
 
-    config_template_firefox $_vm
-    config_template_nemo $_vm
+    config_template_firefox $_VM
+    config_template_nemo $_VM
 
-    qube_remove_incomming $_vm
-    qvm-shutdown --wait $_vm
+    qube_remove_incomming $_VM
+    qvm-shutdown --wait $_VM
 }
 
 function build_vpnca () {
-    declare _vm=$1
-    declare _config="$_CONFIGDIR/vpn/vpn_canada.conf.secret"
+    declare -r _VM=$1
+    declare -r _CONFIG="$_CONFIGDIR/vpn/vpn_canada.conf.secret"
 
-    notify 2 "--build_vpnca: _vm:$_vm"
+    notify 2 "--build_vpnca: _VM:$_VM"
 
-	build_vpn_server $_vm "$_config"
-    qube_remove_incomming $_vm
-    qvm-shutdown --wait $_vm
+	build_vpn_server $_VM "$_CONFIG"
+    qube_remove_incomming $_VM
+    qvm-shutdown --wait $_VM
 }
 
 function build_vpnro () {
-    declare _vm=$1
-    declare _config="$_CONFIGDIR/vpn/vpn_bulgaria.conf.secret"
+    declare -r _VM=$1
+    declare -r _CONFIG="$_CONFIGDIR/vpn/vpn_bulgaria.conf.secret"
 
-    notify 2 "--build_vpnro: _vm:$_vm"
+    notify 2 "--build_vpnro: _VM:$_VM"
 
-	build_vpn_server $_vm "$_config"
-    qube_remove_incomming $_vm
-    qvm-shutdown --wait $_vm
+	build_vpn_server $_VM "$_CONFIG"
+    qube_remove_incomming $_VM
+    qvm-shutdown --wait $_VM
 }
 
 function build_vpn_server () {
     # https://forum.qubes-os.org/t/wireguard-vpn-setup/19141
-    declare _vm=$1
-    declare _config=$2
-    declare _endpoint=$(sed -n '/Endpoint/s/^Endpoint = \(.*\):[0-9]\+/\1/p' $_config)
+    declare -r _VM=$1
+    declare -r _CONFIG=$2
+    declare -r _ENDPOINT=$(sed -n '/Endpoint/s/^Endpoint = \(.*\):[0-9]\+/\1/p' $_CONFIG)
 
-    qvm-shutdown --wait $_vm
+    qvm-shutdown --wait $_VM
     sleep 2
-    qvm-prefs $_vm provides_network True
-    qvm-service --enable $_vm network-manager
-    qvm-start $_vm
+    qvm-prefs $_VM provides_network True
+    qvm-service --enable $_VM network-manager
+    qvm-start $_VM
 
-    qvm-firewall $_vm reset
-    qvm-firewall $_vm add accept dsthost=$_endpoint
-    #qvm-firewall $_vm add action=accept dsthost=$_endpoint
-    #qvm-firewall $_vm add action=accept specialtarget=dns
-    #qvm-firewall $_vm add action=accept proto=icmp
-    #qvm-firewall $_vm add action=drop
-    qvm-firewall $_vm del --rule-no 0
+    qvm-firewall $_VM reset
+    qvm-firewall $_VM add accept dsthost=$_ENDPOINT
+    #qvm-firewall $_VM add action=accept dsthost=$_ENDPOINT
+    #qvm-firewall $_VM add action=accept specialtarget=dns
+    #qvm-firewall $_VM add action=accept proto=icmp
+    #qvm-firewall $_VM add action=drop
+    qvm-firewall $_VM del --rule-no 0
 
     qube_copy_file \
-        $_vm \
+        $_VM \
         "root" \
-        $_config \
+        $_CONFIG \
         "/rw/config/vpn.conf"
 
     qvm-run \
-        $__qvm_run_options \
+        $__QVM_RUN_OPTIONS \
         -u user \
-        $_vm \
+        $_VM \
         "nmcli connection import type wireguard file /rw/config/vpn.conf"
 
     qube_append_file \
-        $_vm \
+        $_VM \
         root \
         "/rw/config/qubes-firewall-user-script" \
         "nft add rule ip qubes custom-forward tcp flags syn / syn,rst tcp option maxseg size set rt mtu"
@@ -1113,18 +1125,19 @@ function build_vpn_server () {
 
 
 function build_vpn_disp () {
-    declare _vm=$1
-    declare _startupscript="/home/user/startup"
-    declare _text
+    declare -r _VM=$1
+    declare -r _STARTUPSCRIPT="/home/user/startup"
+    declare _TEXT
+    declare _NETVM
 
-    notify 2 "--build_vpn_disp: _vm:$_vm"
-    _netvm=$(qvm-prefs $_vm netvm)
-    notify 2 "--netvm: $_netvm"
-    qvm-prefs $_vm netvm ""
+    notify 2 "--build_vpn_disp: _VM:$_VM"
+    _NETVM=$(qvm-prefs $_VM netvm)
+    notify 2 "--netvm: $_NETVM"
+    qvm-prefs $_VM netvm ""
 
-    config_user $_vm
+    config_user $_VM
 
-    _text=$(cat <<EOF
+    _TEXT=$(cat <<EOF
 #!/bin/bash
 
 firefox \
@@ -1136,20 +1149,20 @@ deluge &
 EOF
 )
 	qube_write_file \
-		$_vm \
+		$_VM \
 		"user" \
-        "$_startupscript" \
-        "$_text"
+        "$_STARTUPSCRIPT" \
+        "$_TEXT"
 
-    qvm-run $__qvm_run_options \
+    qvm-run $__QVM_RUN_OPTIONS \
         -u user \
-        $_vm \
-        "chmod +x $_startupscript"
+        $_VM \
+        "chmod +x $_STARTUPSCRIPT"
 
-    qube_remove_incomming $_vm
-    qvm-shutdown --wait $_vm
-    qvm-prefs $_vm netvm $_netvm
-    qvm-features $_vm appmenus-dispvm 1
+    qube_remove_incomming $_VM
+    qvm-shutdown --wait $_VM
+    qvm-prefs $_VM netvm $_NETVM
+    qvm-features $_VM appmenus-dispvm 1
 
 }
 
@@ -1159,11 +1172,11 @@ EOF
 # old
 
 function create_vpn () {
-    declare _vpnvm=sys-vpn-ro
-    declare _apptemplate=debian-9-plus
-    declare _vpnappdvm=vpn-disp
+    declare -r _VPNVM=sys-vpn-ro
+    declare -r _APPTEMPLATE=debian-9-plus
+    declare -r _VPNAPPDVM=vpn-disp
 
-    notify 2 "--create_vpn: _vpnvm:$_vpnvm, _systemplate:$_SYSTEMPLATE, _apptemplate:$_apptemplate"
+    notify 2 "--create_vpn: _VPNVM:$_VPNVM, _systemplate:$_SYSTEMPLATE, _APPTEMPLATE:$_APPTEMPLATE"
 
     qvm-create --class AppVM \
         --template $_SYSTEMPLATE \
@@ -1173,54 +1186,54 @@ function create_vpn () {
         --prop=netvm=sys-net \
         --prop=vcpus=2 \
         --prop=provides_network=True \
-        $_vpnvm
+        $_VPNVM
     qube_copy_file \
-        $_vpnvm \
+        $_VPNVM \
         "user" \
         "$_CONFIGDIR/vpn.ovpn" \
         "/tmp/vpn.ovpn"
     qube_copy_file \
-        $_vpnvm \
+        $_VPNVM \
         "user" \
         "$_CONFIGDIR/configure_vpn" \
         "/tmp/configure_vpn"
-    qvm-run $__qvm_run_options \
+    qvm-run $__QVM_RUN_OPTIONS \
         -u root \
-        $_vpnvm \
+        $_VPNVM \
         "bash /tmp/configure_vpn"
-    qvm_wait_shutdown $_vpnvm
+    qvm_wait_shutdown $_VPNVM
 
-    notify 2 "--create_vpn: _vpnappdvm:$_vpnappdvm"
+    notify 2 "--create_vpn: _VPNAPPDVM:$_VPNAPPDVM"
 
     qvm-create --class AppVM \
-        --template $_apptemplate \
+        --template $_APPTEMPLATE \
         --label red \
         --prop=maxmem=2048 \
         --prop=memory=1024 \
-        --prop=netvm=$_vpnvm \
-        $_vpnappdvm
-    qvm-prefs $_vpnappdvm template_for_dispvms True
-    qvm-features $_vpnappdvm appmenus-dispvm 1
-    qvm-start $_vpnappdvm
+        --prop=netvm=$_VPNVM \
+        $_VPNAPPDVM
+    qvm-prefs $_VPNAPPDVM template_for_dispvms True
+    qvm-features $_VPNAPPDVM appmenus-dispvm 1
+    qvm-start $_VPNAPPDVM
 
     qube_copy_file \
-        $_vpnappdvm \
+        $_VPNAPPDVM \
         "user" \ 
         "$_CONFIGDIR/configure_vpn_client" \
         "/tmp/configure_vpn_client"
 
-    notify 0 "  configuring appvm $_vpnappdvm: install firefox addons, set/fix firefox homepage, set cache"
-    qvm-run $__qvm_run_options \
+    notify 0 "  configuring appvm $_VPNAPPDVM: install firefox addons, set/fix firefox homepage, set cache"
+    qvm-run $__QVM_RUN_OPTIONS \
         -u root \
-        $_vpnappdvm \
+        $_VPNAPPDVM \
         "bash /tmp/configure_vpn_client"
-    qvm-shutdown --wait $_vpnappdvm 
+    qvm-shutdown --wait $_VPNAPPDVM 
 }
 
 
 function install_printer_soft () {
-    local TEMPLATE=$1
-    local brotherinst=linux-brprinter-installer-2.2.1-1
+    local -r TEMPLATE=$1
+    local -r BROTHERINST=linux-brprinter-installer-2.2.1-1
 
     notify 1 "--install_printer_soft TEMPLATE:$TEMPLATE"
     sleep 5 # wait for install to complete
@@ -1229,11 +1242,11 @@ function install_printer_soft () {
     qvm-prefs $TEMPLATE netvm sys-firewall
     qvm-start $TEMPLATE
 
-    echo "qvm-copy-to-vm $TEMPLATE $_CONFIGDIR/$brotherinst.gz"
-    qvm-copy-to-vm $TEMPLATE $_CONFIGDIR/$brotherinst.gz
+    echo "qvm-copy-to-vm $TEMPLATE $_CONFIGDIR/$BROTHERINST.gz"
+    qvm-copy-to-vm $TEMPLATE $_CONFIGDIR/$BROTHERINST.gz
     echo "--Install printer soft: model number MFCL2710DW"
-    qvm-run -p $TEMPLATE "gunzip /home/user/QubesIncoming/dom0/$brotherinst.gz"
-    qvm-run -p -u root $TEMPLATE "bash /home/user/QubesIncoming/dom0/$brotherinst"
+    qvm-run -p $TEMPLATE "gunzip /home/user/QubesIncoming/dom0/$BROTHERINST.gz"
+    qvm-run -p -u root $TEMPLATE "bash /home/user/QubesIncoming/dom0/$BROTHERINST"
     qvm-run -p $TEMPLATE "rm -rf /home/user/QubesIncoming"
     qvm-run -p $TEMPLATE "rm -f /home/user/*.deb"
     qvm-run -p $TEMPLATE "rm -f /home/user/uninstaller*"
@@ -1244,59 +1257,61 @@ function install_printer_soft () {
 
 
 function create_printer_appvms() {
-    local TEMPLATE=$1
+    local -r TEMPLATE=$1
 
     # create printer disp
-    local appvm=printer-disp
-    check_vm $appvm
+    local -r APPVM=printer-disp
+    check_vm $APPVM
 
-    qvm-create --class AppVM --template $TEMPLATE --label red --prop=maxmem=2048 --prop=memory=400 $appvm
-    qvm-prefs $appvm template_for_dispvms True
-    qvm-features $appvm appmenus-dispvm 1
+    qvm-create --class AppVM --template $TEMPLATE --label red --prop=maxmem=2048 --prop=memory=400 $APPVM
+    qvm-prefs $APPVM template_for_dispvms True
+    qvm-features $APPVM appmenus-dispvm 1
 
-    qvm-start $appvm
-    qvm-copy-to-vm $appvm $_CONFIGDIR/scanBro
-    qvm-run -p -u root $appvm "cp /home/user/QubesIncoming/dom0/scanBro /usr/local/bin/"
-    qvm-run -p -u root $appvm "chmod +x /usr/local/bin/scanBro"
-    qvm-copy-to-vm $appvm $_CONFIGDIR/printBro
-    qvm-run -p -u root $appvm "cp /home/user/QubesIncoming/dom0/printBro /usr/local/bin/"
-    qvm-run -p -u root $appvm "chmod +x /usr/local/bin/printBro"
-    qvm-copy-to-vm $appvm $_CONFIGDIR/combine_doublesided
-    qvm-run -p -u root $appvm "cp /home/user/QubesIncoming/dom0/combine_doublesided /usr/local/bin/"
-    qvm-run -p -u root $appvm "chmod +x /usr/local/bin/combine_doublesided"
-    qvm-copy-to-vm $appvm $_CONFIGDIR/img2pdf
-    qvm-run -p -u root $appvm "cp /home/user/QubesIncoming/dom0/img2pdf /usr/local/bin/"
-    qvm-run -p -u root $appvm "chmod +x /usr/local/bin/img2pdf"
+    qvm-start $APPVM
+    qvm-copy-to-vm $APPVM $_CONFIGDIR/scanBro
+    qvm-run -p -u root $APPVM "cp /home/user/QubesIncoming/dom0/scanBro /usr/local/bin/"
+    qvm-run -p -u root $APPVM "chmod +x /usr/local/bin/scanBro"
+    qvm-copy-to-vm $APPVM $_CONFIGDIR/printBro
+    qvm-run -p -u root $APPVM "cp /home/user/QubesIncoming/dom0/printBro /usr/local/bin/"
+    qvm-run -p -u root $APPVM "chmod +x /usr/local/bin/printBro"
+    qvm-copy-to-vm $APPVM $_CONFIGDIR/combine_doublesided
+    qvm-run -p -u root $APPVM "cp /home/user/QubesIncoming/dom0/combine_doublesided /usr/local/bin/"
+    qvm-run -p -u root $APPVM "chmod +x /usr/local/bin/combine_doublesided"
+    qvm-copy-to-vm $APPVM $_CONFIGDIR/img2pdf
+    qvm-run -p -u root $APPVM "cp /home/user/QubesIncoming/dom0/img2pdf /usr/local/bin/"
+    qvm-run -p -u root $APPVM "chmod +x /usr/local/bin/img2pdf"
 
-    qvm-run -p $appvm  "rm -rf /home/user/QubesIncoming"
-    qvm-shutdown --wait $appvm
+    qvm-run -p $APPVM  "rm -rf /home/user/QubesIncoming"
+    qvm-shutdown --wait $APPVM
 }
 
 
 
 function main () {
-    declare _action
-    declare _appvm
-    declare _templatevm
-    declare _templatename
-    declare _softwarelist
+    declare _ACTION
+    declare _APPVM
+    declare _TEMPLATEVM
+    declare _TEMPLATENAME
+    declare _SOFTWARELIST
+    declare _TEMPLATECONFIG
+    declare OPT
 
-    while getopts "lcut:a:" opt; do
-        case $opt in
+    while getopts "lcut:a:" OPT; do
+        case $OPT in
             l)
                 list_vm_names
                 ;;
             c)
-                _action="create"
+                _ACTION="create"
                 ;;
             u)
-                _action="update"
+                _ACTION="update"
                 ;;
             t)
-                _templatevm=$OPTARG
+                _TEMPLATEVM=$OPTARG
                 ;;
             a)
-                _appvm=$OPTARG
+                _APPVM=$OPTARG
                 ;;
             :)
                 echo "Option -$OPTARG requires argument"
@@ -1309,64 +1324,64 @@ function main () {
         esac
     done
 
-    echo "opt: $opt, action:$_action, tpl:$_templatevm, app:$_appvm"
+    echo "opt: $OPT, action:$_ACTION, tpl:$_TEMPLATEVM, app:$_APPVM"
 
-    if [ -z "$_action" ] || [ -z "$_templatevm" ]; then
+    if [ -z "$_ACTION" ] || [ -z "$_TEMPLATEVM" ]; then
         print_help
     fi
 
-    if [ "$_templatevm" != "all" ] && [ ! "${VM_TEMPLATE_NAMES[$_templatevm]+_}" ]; then 
-        notify 2 "ERROR: unknown template vm $_templatevm"
+    if [ "$_TEMPLATEVM" != "all" ] && [ ! "${VM_TEMPLATE_NAMES[$_TEMPLATEVM]+_}" ]; then 
+        notify 2 "ERROR: unknown template vm $_TEMPLATEVM"
         exit 1
     fi
 
-    if [ ! -z "$_appvm" ]; then
-        if [ "$_appvm" != "all" ] && [ ! "${VM_CONFIG[$_appvm]+_}" ]; then 
-            notify 2 "ERROR: unknown app vm $_appvm"
+    if [ ! -z "$_APPVM" ]; then
+        if [ "$_APPVM" != "all" ] && [ ! "${VM_CONFIG[$_APPVM]+_}" ]; then 
+            notify 2 "ERROR: unknown app vm $_APPVM"
             exit 1
         fi
     fi
 
-    notify 2 "--main : action:$_action, template:$_templatevm, appvm:$_appvm"
+    notify 2 "--main : action:$_ACTION, template:$_TEMPLATEVM, appvm:$_APPVM"
 
-    case $_action in 
+    case $_ACTION in 
         create)
-            if [[ "$_templatevm" == "all" ]]; then
+            if [[ "$_TEMPLATEVM" == "all" ]]; then
                 create_all_templates
             else
-                _templateconfig=${VM_TEMPLATE_NAMES[$_templatevm]}
-                _softwarelist=${VM_SOFT[$_templatevm]}
+                _TEMPLATECONFIG=${VM_TEMPLATE_NAMES[$_TEMPLATEVM]}
+                _SOFTWARELIST=${VM_SOFT[$_TEMPLATEVM]}
 
-                if create_template $_templateconfig $_softwarelist; then
-                    template_install_additions $_templatevm
+                if create_template $_TEMPLATECONFIG $_SOFTWARELIST; then
+                    template_install_additions $_TEMPLATEVM
                 fi
             fi
 
-            if [ -n "$_appvm" ]; then
-                if [[ "$_appvm" == "all" ]]; then
-                    create_all_appvms $_templatevm
+            if [ -n "$_APPVM" ]; then
+                if [[ "$_APPVM" == "all" ]]; then
+                    create_all_appvms $_TEMPLATEVM
                 else
-                    if create_appvm $_appvm ${VM_CONFIG[$_appvm]}; then
-                        appvm_install_additions $_appvm
+                    if create_appvm $_APPVM ${VM_CONFIG[$_APPVM]}; then
+                        appvm_install_additions $_APPVM
                     fi
                 fi
             fi
             ;;
         update)
-            if [[ "$_templatevm" == "all" ]]; then
+            if [[ "$_TEMPLATEVM" == "all" ]]; then
                 update_all_templates
             else
-                _templateconfig=${VM_TEMPLATE_NAMES[$_templatevm]}
-                _templatename=$(template_name $_templateconfig)
-                _softwarelist=${VM_SOFT[$_templatevm]}
+                _TEMPLATECONFIG=${VM_TEMPLATE_NAMES[$_TEMPLATEVM]}
+                _TEMPLATENAME=$(template_name $_TEMPLATECONFIG)
+                _SOFTWARELIST=${VM_SOFT[$_TEMPLATEVM]}
 
-                qube_update $_templatename
-                qube_install_software $_templatename $_softwarelist
-                qvm-shutdown --wait $_templatename
+                qube_update $_TEMPLATENAME
+                qube_install_software $_TEMPLATENAME $_SOFTWARELIST
+                qvm-shutdown --wait $_TEMPLATENAME
             fi
             ;;
         *) 
-            echo "ERROR: unknown action: $_action"
+            echo "ERROR: unknown action: $_ACTION"
             print_help
             ;;
     esac
@@ -1375,14 +1390,10 @@ function main () {
 
 
 
-declare -A VM_SOFT
-declare -A VM_TEMPLATE_NAMES
-declare -A VM_CONFIG
-
 #    [congy]="$_MASTER_DEBIAN_TEMPLATE:congy:"
 #    [congy]="AppVM;${VM_TEMPLATE_NAMES[congy]};orange;0;4000;x;6;sys-firewall;0"
 
-VM_TEMPLATE_NAMES=( 
+declare -rA VM_TEMPLATE_NAMES=( 
     [debian]="$_MASTER_DEBIAN_TEMPLATE::"
     [fedora]="$_MASTER_FEDORA_TEMPLATE::"
     [dev]="$_MASTER_DEBIAN_TEMPLATE:dev:"
@@ -1396,7 +1407,7 @@ VM_TEMPLATE_NAMES=(
 )
 
 
-VM_CONFIG=( # "type;template;lable;maxmem;memory;storage;vCPUs;network;disp;standalone
+declare -rA VM_CONFIG=( # "type;template;lable;maxmem;memory;storage;vCPUs;network;disp;standalone
     [slack]="AppVM;${VM_TEMPLATE_NAMES[min]};orange;4000;1000;5000;2;sys-firewall;0;1"
     [dev]="AppVM;${VM_TEMPLATE_NAMES[dev]};yellow;4000;400;10000;2;x;0;0"
     [email]="AppVM;${VM_TEMPLATE_NAMES[min]};blue;2000;600;15000;2;sys-firewall;0;0"
@@ -1421,7 +1432,7 @@ VM_CONFIG=( # "type;template;lable;maxmem;memory;storage;vCPUs;network;disp;stan
     [zoom]="AppVM;${VM_TEMPLATE_NAMES[plus]};orange;0;4000;x;4;sys-firewall;0"
     )
 
-VM_SOFT=( 
+declare -rA VM_SOFT=( 
     [plus]=$(tr -s [:space:] '&' <<EOF
         audacity
         calibre

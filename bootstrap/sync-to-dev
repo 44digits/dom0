@@ -14,6 +14,8 @@
 #
 # To change the target qube or destination, edit the Settings section of this script.
 #
+# Date: 2026.12.27
+#
 set -euo pipefail
 
 # --- Settings ---------------------------------------------------------------
@@ -30,8 +32,8 @@ usage() {
 
 die() { echo "Error: $*" >&2; exit 1; }
 
-ALL=0
-DRY_RUN=0
+declare ALL=0
+declare DRY_RUN=0
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --all)         ALL=1 ;;
@@ -41,6 +43,7 @@ while [[ $# -gt 0 ]]; do
     esac
     shift
 done
+declare -r ALL DRY_RUN
 
 [[ -d "$SRC_PARENT/$SRC_NAME" ]] || die "$SRC_PARENT/$SRC_NAME does not exist"
 command -v qvm-run >/dev/null || die "qvm-run not found (this script must run in dom0)"
@@ -49,22 +52,24 @@ cd "$SRC_PARENT"
 
 # Build the file list (paths relative to $HOME, e.g. dom0/dom0/bin/qube_backup).
 if (( ALL )); then
-    filter=()
-    desc="files (all)"
+    declare -ra FILTER=()
+    declare -r DESC="files (all)"
 else
-    filter=(-newermt "$(date +%F)")   # modified at or after local midnight today
-    desc="files modified today ($(date +%F))"
+    declare -ra FILTER=(-newermt "$(date +%F)")   # modified at or after local midnight today
+    declare -r DESC="files modified today ($(date +%F))"
 fi
 
-mapfile -d '' files < <(find "$SRC_NAME" \( -type f -o -type l \) "${filter[@]}" -print0 | sort -z)
+declare -a FILES=()
+mapfile -d '' FILES < <(find "$SRC_NAME" \( -type f -o -type l \) "${FILTER[@]}" -print0 | sort -z)
+declare -r FILES
 
-if (( ${#files[@]} == 0 )); then
-    echo "No $desc in ~/$SRC_NAME — nothing to copy."
+if (( ${#FILES[@]} == 0 )); then
+    echo "No $DESC in ~/$SRC_NAME — nothing to copy."
     exit 0
 fi
 
-echo "Copying ${#files[@]} $desc from ~/$SRC_NAME to $VM:$DEST/$SRC_NAME"
-printf '  %s\n' "${files[@]}"
+echo "Copying ${#FILES[@]} $DESC from ~/$SRC_NAME to $VM:$DEST/$SRC_NAME"
+printf '  %s\n' "${FILES[@]}"
 
 if (( DRY_RUN )); then
     echo "(dry run — nothing copied)"
@@ -78,12 +83,12 @@ make_archive() {
     if (( ALL )); then
         tar -cf - "$SRC_NAME"
     else
-        printf '%s\0' "${files[@]}" | tar -cf - --null --no-recursion -T -
+        printf '%s\0' "${FILES[@]}" | tar -cf - --null --no-recursion -T -
     fi
 }
 
-qdest=$(printf '%q' "$DEST")
+declare -r QDEST=$(printf '%q' "$DEST")
 make_archive \
-    | qvm-run --pass-io --no-gui -u "$VM_USER" "$VM" "mkdir -p $qdest && tar -xf - -C $qdest"
+    | qvm-run --pass-io --no-gui -u "$VM_USER" "$VM" "mkdir -p $QDEST && tar -xf - -C $QDEST"
 
 echo "Done."

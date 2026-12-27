@@ -5,17 +5,20 @@
 # Helper functions to assist qubes administration scripts
 # to be run in dom0
 #
-# Date: 2019.09.18
+# Date: 2026.12.27
 #
 
-declare __qvm_run_options="${__qvm_run_options:-"-p --color-stderr=37"}"
-declare __notifylevel="${__notifylevel:=9}"
+# These two may be set before sourcing this file, so they are not readonly.
+declare __QVM_RUN_OPTIONS="${__QVM_RUN_OPTIONS:-"-p --color-stderr=37"}"
+declare __NOTIFYLEVEL="${__NOTIFYLEVEL:=9}"
 
-declare FAST=0
+declare SKIPIT="${SKIPIT:-}"     # set in the environment to skip qube_update
+
+declare -r FAST=0
 
 function notify () {
-    declare _level=$1
-    if [[ "$__notifylevel" -ge "$_level" ]]; then
+    declare -r _LEVEL=$1
+    if [[ "$__NOTIFYLEVEL" -ge "$_LEVEL" ]]; then
         cat <<< "${@:2}" 1>&2
     fi
 }
@@ -27,215 +30,218 @@ function notify () {
 
 
 function zenity_list () {
-    options=( "$@" )
-    COLUMNS=1; select opt in "${options[@]}"; do
-        echo $opt
+    declare -ra OPTIONS=( "$@" )
+    declare -r COLUMNS=1
+    declare OPT
+
+    select OPT in "${OPTIONS[@]}"; do
+        echo $OPT
         break
     done
 }
 
 
 function wait_qube_startup () {
-    declare _vm=$1
-    declare _state=$(qube_get_state $_vm)
+    declare -r _VM=$1
+    declare _STATE=$(qube_get_state $_VM)
 
-    while [ "$_state" != "Running" ]; do
-        _state=$(qube_get_state $_vm)
+    while [ "$_STATE" != "Running" ]; do
+        _STATE=$(qube_get_state $_VM)
         sleep 2
     done
 }
 
 
 function qube_get_state () {
-    declare _vm=$1
-    declare _state
+    declare -r _VM=$1
+    declare _STATE
 
-    _state=$(qvm-ls -n --fields=STATE,NAME \
-        | grep -E "\s$_vm$" \
+    _STATE=$(qvm-ls -n --fields=STATE,NAME \
+        | grep -E "\s$_VM$" \
         | cut -d' ' -f 1)
 
-    notify 2 "qube_get_state: $_vm $_state"
-    echo $_state
+    notify 2 "qube_get_state: $_VM $_STATE"
+    echo $_STATE
 }
 
 
 
 function qube_exists () {
-    declare _vm=$1
+    declare -r _VM=$1
 
-    (qvm-ls --raw-list | grep -e "^$_vm$") && return
+    (qvm-ls --raw-list | grep -e "^$_VM$") && return
     
 }
 
 
 
 function qube_get_distribution () {
-    declare _vm=$1
-    declare _distribution
-    declare _cmd
+    declare -r _VM=$1
+    declare _DISTRIBUTION
+    declare _CMD
     
-    _cmd=$(tr -s [:space:] <<EOF | tr -d '\n' 
+    _CMD=$(tr -s [:space:] <<EOF | tr -d '\n' 
         cat /etc/os-release 
             | grep -G "^ID" 
             | cut -d'=' -f2
 EOF
 )
     
-    _distribution=$(qvm-run \
+    _DISTRIBUTION=$(qvm-run \
         -p \
         -u user \
-        "$_vm" \
-        "$_cmd"
+        "$_VM" \
+        "$_CMD"
         )
-    echo $_distribution
+    echo $_DISTRIBUTION
 }
 
 
 
 function qube_get_disposable_vm () {
     notify 2 "qube_get_disposable_vm starting... $1"
-    declare _disp_template=$1
-    declare _disp_list_pre=$(qvm-ls --raw-list --running | grep disp)
-    declare _disp_list_post
-    declare _disp_count_current=$(echo "$_disp_list_pre" | wc -w)
-    declare _disp_count_final=$(( $_disp_count_current +1 ))
-    declare _disp_vm
+    declare -r _DISP_TEMPLATE=$1
+    declare -r _DISP_LIST_PRE=$(qvm-ls --raw-list --running | grep disp)
+    declare _DISP_LIST_POST
+    declare _DISP_COUNT_CURRENT=$(echo "$_DISP_LIST_PRE" | wc -w)
+    declare -r _DISP_COUNT_FINAL=$(( $_DISP_COUNT_CURRENT +1 ))
+    declare _DISP_VM
 
     notify 2 "qube_get_disposable_vm step 2... $1"
 
-    qvm-run --dispvm=$_disp_template "xterm" >/dev/null 2>&1 &
+    qvm-run --dispvm=$_DISP_TEMPLATE "xterm" >/dev/null 2>&1 &
 
-    while [[ $_disp_count_current != $_disp_count_final ]]; do
+    while [[ $_DISP_COUNT_CURRENT != $_DISP_COUNT_FINAL ]]; do
         
         notify 2 "qube_get_disposable_vm loop "
         sleep 2
-        _disp_count_current=$(qvm-ls --raw-list --running \
+        _DISP_COUNT_CURRENT=$(qvm-ls --raw-list --running \
             | grep disp \
             | wc -w )
     done
 
-    _disp_list_post=$(qvm-ls --raw-list --running | grep disp)
-    _disp_vm=$(comm -13 \
-        <(echo $_disp_list_pre | tr ' ' '\n') \
-        <(echo $_disp_list_post | tr ' ' '\n'))
+    _DISP_LIST_POST=$(qvm-ls --raw-list --running | grep disp)
+    _DISP_VM=$(comm -13 \
+        <(echo $_DISP_LIST_PRE | tr ' ' '\n') \
+        <(echo $_DISP_LIST_POST | tr ' ' '\n'))
 
-    echo "$_disp_vm"
+    echo "$_DISP_VM"
 }
 
 
 
 function qube_get_ip () {
-    declare _vm=$1
-    declare _ip
+    declare -r _VM=$1
+    declare _IP
 
-    _ip=$(qvm-ls -n --fields=IP,NAME \
-        | grep -m 1 "$_vm" \
+    _IP=$(qvm-ls -n --fields=IP,NAME \
+        | grep -m 1 "$_VM" \
         | cut -d' ' -f 1)
 
-    notify 2 "qube_get_ip: $_vm $_ip"
-    echo $_ip
+    notify 2 "qube_get_ip: $_VM $_IP"
+    echo $_IP
 }
 
 
 function qube_wait_shutdown () {
-    declare _vm=$1
+    declare -r _VM=$1
 
-    qvm-shutdown $_vm
-    while [[ "$(qube_get_state $_vm)" != "Halted" ]]; do 
+    qvm-shutdown $_VM
+    while [[ "$(qube_get_state $_VM)" != "Halted" ]]; do 
         sleep 3 
     done
-    notify 2 "qube_wait_shutdown: $_vm halted"
+    notify 2 "qube_wait_shutdown: $_VM halted"
 }
 
 
 function qube_run_commands () {
-    declare _vm=$1
-    declare _user=$2
-    declare _commands="${@:3}"
-    declare _cmd
+    declare -r _VM=$1
+    declare -r _USER=$2
+    declare -r _COMMANDS="${@:3}"
+    declare _CMD
 
-    notify 2 "qube_run_commands: VM:$_vm user:$_user"
+    notify 2 "qube_run_commands: VM:$_VM user:$_USER"
 
-    while read -r _cmd <&3; do
-        notify 2 "qube_run_commands: --$_cmd--"
-        qvm-run $__qvm_run_options -u "$_user" "$_vm" "$_cmd"
-    done 3<<< "$_commands"
+    while read -r _CMD <&3; do
+        notify 2 "qube_run_commands: --$_CMD--"
+        qvm-run $__QVM_RUN_OPTIONS -u "$_USER" "$_VM" "$_CMD"
+    done 3<<< "$_COMMANDS"
 }
 
 
 
 function qube_remove_incomming () {
-    declare _vm=$1
+    declare -r _VM=$1
 
     qvm-run \
-        $__qvm_run_options \
-        "$_vm" \
+        $__QVM_RUN_OPTIONS \
+        "$_VM" \
         "rm -rf /home/user/QubesIncoming/"
 }
 
 
 
 function qube_copy_file () {
-    declare _vm=$1
-    declare _user=$2
-    declare _localfile=$3
-    declare _filename=$(basename "$_localfile")
-    declare _remotefile=$4
+    declare -r _VM=$1
+    declare -r _USER=$2
+    declare -r _LOCALFILE=$3
+    declare -r _FILENAME=$(basename "$_LOCALFILE")
+    declare -r _REMOTEFILE=$4
 
-    qvm-copy-to-vm $_vm $_localfile
+    qvm-copy-to-vm $_VM $_LOCALFILE
     qvm-run \
-        $__qvm_run_options \
-        -u "$_user" \
-        "$_vm" \
-        "cp /home/user/QubesIncoming/dom0/$_filename $_remotefile"
+        $__QVM_RUN_OPTIONS \
+        -u "$_USER" \
+        "$_VM" \
+        "cp /home/user/QubesIncoming/dom0/$_FILENAME $_REMOTEFILE"
 }
 
 
 
 function qube_write_file () {
-    declare _vm=$1
-    declare _user=$2
-    declare _file=$3
-    declare _lines="${@:4}"
-    declare _line
+    declare -r _VM=$1
+    declare -r _USER=$2
+    declare -r _FILE=$3
+    declare -r _LINES="${@:4}"
+    declare _LINE
 
-    notify 2 "qube_write_file: VM:$_vm user:$_user file:$_file"
+    notify 2 "qube_write_file: VM:$_VM user:$_USER file:$_FILE"
 
-    #qvm-run $__qvm_run_options -u "$_user" "$_vm" "echo \"\" > $_file"
-    qvm-run $__qvm_run_options -u "$_user" "$_vm" "rm -f $_file"
-    qvm-run $__qvm_run_options -u "$_user" "$_vm" "touch $_file"
-    qube_append_file $_vm $_user $_file "$_lines"
+    #qvm-run $__QVM_RUN_OPTIONS -u "$_USER" "$_VM" "echo \"\" > $_FILE"
+    qvm-run $__QVM_RUN_OPTIONS -u "$_USER" "$_VM" "rm -f $_FILE"
+    qvm-run $__QVM_RUN_OPTIONS -u "$_USER" "$_VM" "touch $_FILE"
+    qube_append_file $_VM $_USER $_FILE "$_LINES"
 }
 
 
 function qube_append_file () {
-    declare _vm=$1
-    declare _user=$2
-    declare _file=$3
-    declare _lines="${@:4}"
-    declare _line
-    declare _linefix
+    declare -r _VM=$1
+    declare -r _USER=$2
+    declare -r _FILE=$3
+    declare _LINES="${@:4}"
+    declare _LINE
+    declare _LINEFIX
 
-    notify 2 "qube_append_file: VM:$_vm user:$_user file:$_file"
+    notify 2 "qube_append_file: VM:$_VM user:$_USER file:$_FILE"
 
-    _lines=$(echo "$_lines" | sed -e '/./,$!d')  # remove any initial newlines
+    _LINES=$(echo "$_LINES" | sed -e '/./,$!d')  # remove any initial newlines
 
-    while read -r _line <&3; do
-        _linefix=${_line//\"/\\\"}    # escape "
-        _linefix=${_linefix//$/\\$}   # escape $
-        _linefix=${_linefix//\`/\\\`} # escape `
-        qvm-run $__qvm_run_options -u "$_user" "$_vm" "echo \"$_linefix\" >> $_file"
-    done 3<<< "$_lines"
+    while read -r _LINE <&3; do
+        _LINEFIX=${_LINE//\"/\\\"}    # escape "
+        _LINEFIX=${_LINEFIX//$/\\$}   # escape $
+        _LINEFIX=${_LINEFIX//\`/\\\`} # escape `
+        qvm-run $__QVM_RUN_OPTIONS -u "$_USER" "$_VM" "echo \"$_LINEFIX\" >> $_FILE"
+    done 3<<< "$_LINES"
 }
 
 
 function qube_update () {
-    declare _vm=$1
-    declare _ostype
-    declare _cmd
+    declare -r _VM=$1
+    declare _OSTYPE
+    declare _COMMANDS
 
-    _ostype=$( qube_get_distribution $_vm )
-    notify 2 "qube_update: vm:$_vm ($_ostype)"
+    _OSTYPE=$( qube_get_distribution $_VM )
+    notify 2 "qube_update: vm:$_VM ($_OSTYPE)"
 
 
     ##### temporary #####
@@ -244,9 +250,9 @@ function qube_update () {
     fi
 
 
-    case $_ostype in
+    case $_OSTYPE in
         "debian")
-            _commands=$(cat <<EOF
+            _COMMANDS=$(cat <<EOF
                 apt-get -y update
                 apt-get -y upgrade
                 apt-get -y dist-upgrade
@@ -257,48 +263,48 @@ EOF
             )
             ;;
         "fedora")
-            _commands=$(cat <<EOF
+            _COMMANDS=$(cat <<EOF
                 dnf upgrade -y
                 dnf clean all
 EOF
             )
             ;;
         *)
-            notify 0 "ERROR: qube_update: unknown OStype:$_ostype"
+            notify 0 "ERROR: qube_update: unknown OStype:$_OSTYPE"
             exit 1
     esac
-    qube_run_commands $_vm "root" "$_commands"
+    qube_run_commands $_VM "root" "$_COMMANDS"
 }
 
 
 function qube_install_software () {
-    declare _vm=$1
-    declare _software=$2
-    declare _ostype
+    declare -r _VM=$1
+    declare -r _SOFTWARE=$2
+    declare _OSTYPE
 
-    if [[ -z $_software ]]; then
+    if [[ -z $_SOFTWARE ]]; then
         return 0
     fi
     
-    _ostype=$( qube_get_distribution $_vm )
-    notify 2 "qube_install_software: vm:$_vm ostype:$_ostype software:$_software"
+    _OSTYPE=$( qube_get_distribution $_VM )
+    notify 2 "qube_install_software: vm:$_VM ostype:$_OSTYPE software:$_SOFTWARE"
 
     # software list delineated by '&'
-    declare _softwarelist=$(echo $_software | tr '&' ' ')
+    declare -r _SOFTWARELIST=$(echo $_SOFTWARE | tr '&' ' ')
 
-    case $_ostype in
+    case $_OSTYPE in
         "debian")
-            declare _install="apt-get -y install $_softwarelist"
+            declare -r _INSTALL="apt-get -y install $_SOFTWARELIST"
             ;;
         "fedora")
-            declare _install="dnf install -y $_softwarelist"
+            declare -r _INSTALL="dnf install -y $_SOFTWARELIST"
             ;;
         *)
-            notify 0 "ERROR: qube_install_software: unknown OStype:$_ostype"
+            notify 0 "ERROR: qube_install_software: unknown OStype:$_OSTYPE"
             exit 1
     esac
 
-    qube_run_commands $_vm "root" "$_install"
+    qube_run_commands $_VM "root" "$_INSTALL"
 }
 
 
@@ -306,34 +312,35 @@ function qube_install_software () {
 function disk_busy () {
     # check if hard disk is under load
     #   return 1 or 0
-    declare _diskthreshold=1000
-    declare _sum_diff
-    declare _diff_data=()
-    declare _raw_disk_data
-    declare _diskdata1
-    declare _diskdata2
+    declare -r _DISKTHRESHOLD=1000
+    declare _SUM_DIFF
+    declare -a _DIFF_DATA=()
+    declare _RAW_DISK_DATA
+    declare -a _DISKDATA1
+    declare -a _DISKDATA2
+    declare _I
 
-    _raw_disk_data=$(cat /proc/diskstats \
+    _RAW_DISK_DATA=$(cat /proc/diskstats \
         | grep "sda " \
         | tr -s ' ' \
         | cut -d' ' -f 5-19 )
-    _diskdata1=($_raw_disk_data)
+    _DISKDATA1=($_RAW_DISK_DATA)
 
     sleep 1
 
-    _raw_disk_data=$(cat /proc/diskstats \
+    _RAW_DISK_DATA=$(cat /proc/diskstats \
         | grep "sda " \
         | tr -s ' ' \
         | cut -d' ' -f 5-19 )
-    _diskdata2=($_raw_disk_data)
+    _DISKDATA2=($_RAW_DISK_DATA)
 
-    for i in ${!_diskdata2[@]}; do
-        _diff_data+=( $(( ${_diskdata2[$i]} - ${_diskdata1[$i]} )) )
+    for _I in ${!_DISKDATA2[@]}; do
+        _DIFF_DATA+=( $(( ${_DISKDATA2[$_I]} - ${_DISKDATA1[$_I]} )) )
     done
 
-    _sum_diff=$(IFS=+; echo "$((${_diff_data[*]}))")
+    _SUM_DIFF=$(IFS=+; echo "$((${_DIFF_DATA[*]}))")
 
-    if [[ $_sum_diff -gt $_diskthreshold ]]; then
+    if [[ $_SUM_DIFF -gt $_DISKTHRESHOLD ]]; then
         echo 1  # disk busy
     else
         echo 0  # disk not busy
@@ -343,15 +350,16 @@ function disk_busy () {
 
 function wait_disk_ready () {
     # return when hard disk is no longer under load
-    declare _seconds=1
+    declare -r _SECONDS=1
     declare _DISKCHECKS=0
+    declare _I
 
     while true; do 
         _DISKCHECKS=0
 
-        for i in {1..2}; do 
-            # _seconds=$(awk 'BEGIN{srand(); print rand() *2 }')
-            sleep $_seconds
+        for _I in {1..2}; do 
+            # _SECONDS=$(awk 'BEGIN{srand(); print rand() *2 }')
+            sleep $_SECONDS
             _DISKCHECKS=$(( $_DISKCHECKS + $(disk_busy) ))
         done 
 
@@ -365,62 +373,63 @@ function wait_disk_ready () {
 
 
 function get_attached_deviceid () {
-    declare _vm=$1
-    declare _deviceid
-    _deviceid=$(qvm-run $__qvm_run_options $_vm "lsblk | tac | grep -m 1 . | cut -d' ' -f 1")
+    declare -r _VM=$1
+    declare _DEVICEID
+    _DEVICEID=$(qvm-run $__QVM_RUN_OPTIONS $_VM "lsblk | tac | grep -m 1 . | cut -d' ' -f 1")
 
-    notify 2 "get_deviceid: $_deviceid"
-    echo "$_deviceid"
+    notify 2 "get_deviceid: $_DEVICEID"
+    echo "$_DEVICEID"
 }
 
 
 
 function attach_device () {
-    declare _vm=$1
-    declare _device=$2
-    declare _mountpoint=$3
-    declare _deviceid
+    declare -r _VM=$1
+    declare -r _DEVICE=$2
+    declare -r _MOUNTPOINT=$3
+    declare _DEVICEID
+    declare _COMMANDS
 
-    notify 2 "attach_device: qvm-device block attach $_vm $_device (on $_mountpoint)"
+    notify 2 "attach_device: qvm-device block attach $_VM $_DEVICE (on $_MOUNTPOINT)"
     # perform run action to wake up qube
-    qube_run_commands $_vm "root" "mkdir -p $_mountpoint"
+    qube_run_commands $_VM "root" "mkdir -p $_MOUNTPOINT"
 
-    qvm-device block attach $_vm $_device
-    _deviceid=$(get_attached_deviceid $_vm)
-    _commands=$(cat <<EOF
-        chmod a+rwx $_mountpoint
-        mount -o sync /dev/$_deviceid $_mountpoint
+    qvm-device block attach $_VM $_DEVICE
+    _DEVICEID=$(get_attached_deviceid $_VM)
+    _COMMANDS=$(cat <<EOF
+        chmod a+rwx $_MOUNTPOINT
+        mount -o sync /dev/$_DEVICEID $_MOUNTPOINT
 EOF
 )
-    qube_run_commands $_disp "root" "$_commands"
+    qube_run_commands $_DISP "root" "$_COMMANDS"
 
-    declare _mounted=$(qvm-run $__qvm_run_options $_vm "grep $_mountpoint /proc/mounts")
-    if [[ -z $_mounted ]]; then
-        notify 1 "ERROR: attach_device /dev/$_deviceid not mounted"
+    declare -r _MOUNTED=$(qvm-run $__QVM_RUN_OPTIONS $_VM "grep $_MOUNTPOINT /proc/mounts")
+    if [[ -z $_MOUNTED ]]; then
+        notify 1 "ERROR: attach_device /dev/$_DEVICEID not mounted"
         exit 1
     else
-        notify 2 "attach_device: /dev/$_deviceid"
-        echo "/dev/$_deviceid"
+        notify 2 "attach_device: /dev/$_DEVICEID"
+        echo "/dev/$_DEVICEID"
     fi
 }
 
 
 
 function detach_device () {
-    declare _vm=$1
-    declare _device=$2
-    declare _mountpoint=$3
-    declare _xx
+    declare -r _VM=$1
+    declare -r _DEVICE=$2
+    declare -r _MOUNTPOINT=$3
+    declare _XX
 
-    qvm-run $__qvm_run_options $_vm "sync"
-    qube_run_commands $_vm "user" "sync"
+    qvm-run $__QVM_RUN_OPTIONS $_VM "sync"
+    qube_run_commands $_VM "user" "sync"
     sleep 2
-    qube_run_commands $_vm "user" "sync"
+    qube_run_commands $_VM "user" "sync"
 
-    qube_run_commands $_vm "root" "umount $_mountpoint"
+    qube_run_commands $_VM "root" "umount $_MOUNTPOINT"
     sleep 2
-    qvm-device block detach $_vm $_device
-    notify 2 "detach_device: $_vm $_device"
+    qvm-device block detach $_VM $_DEVICE
+    notify 2 "detach_device: $_VM $_DEVICE"
 }
 
 

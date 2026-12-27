@@ -2,7 +2,7 @@
 #
 # configure client
 # 
-# 2019.05.14
+# Date: 2026.12.27
 
 dconf write /org/gnome/nautilus/preferences/default-folder-viewer "'list-view'"
 dconf write /org/gnome/nautilus/list-view/use-tree-view true

@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # firstRun — run in the ansible-ctl qube, once, after the localhub salt states.
-# 2026.12.24
+# Date: 2026.12.27
 #
 # Walks through the one-time setup of the localhub Ansible controller:
 #   1. shows the Vault password so you can save it in your password store
@@ -35,9 +35,9 @@ step() { printf '\n== %s ==\n' "$*"; }
 
 # ask_yes <question>: true if the answer starts with y (default no).
 ask_yes() {
-    local answer
-    read -r -p "$1 [y/N] " answer || return 1
-    [[ "$answer" =~ ^[Yy] ]]
+    local ANSWER
+    read -r -p "$1 [y/N] " ANSWER || return 1
+    [[ "$ANSWER" =~ ^[Yy] ]]
 }
 
 save_vault_pass() {
@@ -74,14 +74,14 @@ get_repo() {
 
 set_git_identity() {
     step "3. git name and email"
-    local name email
+    local NAME EMAIL
     if ! git config --global user.name >/dev/null; then
-        read -r -p "git user.name: " name
-        [[ -n "$name" ]] && git config --global user.name "$name"
+        read -r -p "git user.name: " NAME
+        [[ -n "$NAME" ]] && git config --global user.name "$NAME"
     fi
     if ! git config --global user.email >/dev/null; then
-        read -r -p "git user.email: " email
-        [[ -n "$email" ]] && git config --global user.email "$email"
+        read -r -p "git user.email: " EMAIL
+        [[ -n "$EMAIL" ]] && git config --global user.email "$EMAIL"
     fi
     echo "git user: $(git config --global user.name || echo '(not set)')" \
          "<$(git config --global user.email || echo 'not set')>"
@@ -90,26 +90,26 @@ set_git_identity() {
 copy_ssh_keys() {
     step "4. SSH key on each host"
     [[ -f "$SSH_KEY.pub" ]] || die "$SSH_KEY.pub is missing; apply the localhub.appvm salt state first"
-    local -a hosts=("$@")
-    local target
-    if (( ${#hosts[@]} == 0 )); then
+    local -a HOSTS=("$@")
+    local TARGET
+    if (( ${#HOSTS[@]} == 0 )); then
         echo "Enter each host as user@ip (IP addresses: .local names do not resolve"
         echo "from behind sys-firewall). Blank line to finish."
-        while read -r -p "host: " target && [[ -n "$target" ]]; do
-            hosts+=("$target")
+        while read -r -p "host: " TARGET && [[ -n "$TARGET" ]]; do
+            HOSTS+=("$TARGET")
         done
     fi
-    for target in "${hosts[@]}"; do
-        [[ "$target" == *@* ]] || { echo "skip '$target': use user@ip"; continue; }
-        echo "-- $target"
-        if ! ping -c1 -W2 "${target#*@}" >/dev/null 2>&1; then
+    for TARGET in "${HOSTS[@]}"; do
+        [[ "$TARGET" == *@* ]] || { echo "skip '$TARGET': use user@ip"; continue; }
+        echo "-- $TARGET"
+        if ! ping -c1 -W2 "${TARGET#*@}" >/dev/null 2>&1; then
             echo "   no answer to ping; skipped (check the DHCP reservation and qvm-firewall)"
             continue
         fi
-        if ssh -o BatchMode=yes -o ConnectTimeout=5 "$target" true 2>/dev/null; then
+        if ssh -o BatchMode=yes -o ConnectTimeout=5 "$TARGET" true 2>/dev/null; then
             echo "   key login already works"
         else
-            ssh-copy-id -i "$SSH_KEY.pub" "$target" || echo "   ssh-copy-id failed"
+            ssh-copy-id -i "$SSH_KEY.pub" "$TARGET" || echo "   ssh-copy-id failed"
         fi
     done
 }
@@ -143,11 +143,11 @@ add_remote() {
     echo
     cat "$SSH_KEY.pub"
     echo
-    local url
-    read -r -p "Remote URL (e.g. git@github.com:<user>/localhub.git): " url
-    [[ -n "$url" ]] || { echo "Skipped."; return; }
-    git -C "$REPO" remote add origin "$url"
-    echo "Added origin $url"
+    local URL
+    read -r -p "Remote URL (e.g. git@github.com:<user>/localhub.git): " URL
+    [[ -n "$URL" ]] || { echo "Skipped."; return; }
+    git -C "$REPO" remote add origin "$URL"
+    echo "Added origin $URL"
 }
 
 main() {

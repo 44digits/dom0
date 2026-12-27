@@ -13,6 +13,8 @@
 #
 # To change the source qube or folders, edit the Settings section of this script.
 #
+# Date: 2026.12.27
+#
 set -euo pipefail
 
 # --- Settings ---------------------------------------------------------------

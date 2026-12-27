@@ -4,10 +4,10 @@
 # python3_install
 #
 # install latest python3 
-#    using: sudo make -C $__pydir altinstall 
+#    using: sudo make -C $__PYDIR altinstall 
 #    to install in /usr/local/bin/
 #
-# Date: 2020.04.14
+# Date: 2026.12.27
 #
 #####################################################################
 
@@ -18,7 +18,7 @@
 #
 
 
-declare __DEVELOPMENTSOFTWARE=$(tr -s [:space:] '&' <<EOF
+declare -r __DEVELOPMENTSOFTWARE=$(tr -s [:space:] '&' <<EOF
     build-essential
     checkinstall
     libbz2-dev
@@ -47,22 +47,22 @@ EOF
 
 
 #declare _PYTHONURL="https://www.python.org/ftp/python/3.8.1/Python-3.8.1.tar.xz"
-declare _PYTHONURL="https://www.python.org/ftp/python/3.8.2/Python-3.8.2.tar.xz"
-declare __notifylevel=2
+declare -r _PYTHONURL="https://www.python.org/ftp/python/3.8.2/Python-3.8.2.tar.xz"
+declare -r __NOTIFYLEVEL=2
 
 
 
 function notify () {
     # centralized function to notify/echo messages currently sent for STDERR on 2
-    # _level is arbitrary - but generally:
+    # _LEVEL is arbitrary - but generally:
     #       0 - run error, program will exit
     #       1 - general info
     #       2 - more detail, debugging info
-    declare _level=$1
-    declare _msg=${@:2}
+    declare -r _LEVEL=$1
+    declare -r _MSG=${@:2}
 
-    if [[ "$__notifylevel" -ge "$_level" ]]; then
-        cat <<< "$_msg" 1>&2
+    if [[ "$__NOTIFYLEVEL" -ge "$_LEVEL" ]]; then
+        cat <<< "$_MSG" 1>&2
     fi
 }
 
@@ -76,26 +76,26 @@ function print_help() {
 
 
 function check_url () {
-    declare _url=$1
-    declare _status
+    declare -r _URL=$1
+    declare _STATUS
 
-    if [[ $(wget --spider $_url 2>&1 | grep "broken") ]]; then 
-        _status="broken"
+    if [[ $(wget --spider $_URL 2>&1 | grep "broken") ]]; then 
+        _STATUS="broken"
     else
-        _status=0
+        _STATUS=0
     fi
 
-    notify 2 "check_url: $_status"
-    echo $_status
+    notify 2 "check_url: $_STATUS"
+    echo $_STATUS
 }
 
 
 
 function get_osversion () {
-    declare _osversion=$(lsb_release -a 2>/dev/null \
+    declare -r _OSVERSION=$(lsb_release -a 2>/dev/null \
         | grep -i "codename" \
         | cut -f 2)
-    echo $_osversion
+    echo $_OSVERSION
 }
 
 
@@ -114,31 +114,31 @@ function update_system () {
 
 
 function install_software () {
-    declare _software=$1
+    declare -r _SOFTWARE=$1
     # software list delineated by '&'
-    declare _softwarelist=$(echo $_software | tr '&' ' ')
+    declare -r _SOFTWARELIST=$(echo $_SOFTWARE | tr '&' ' ')
 
-    notify 1 "install_software: software:$_software"
+    notify 1 "install_software: software:$_SOFTWARE"
 
-    sudo apt-get -y install $_softwarelist
+    sudo apt-get -y install $_SOFTWARELIST
 }
 
 
 
 function update_bashrc () {
-    declare _file="$HOME/.bashrc"
-    declare _pythonbin=$( echo $_PYTHONURL \
+    declare -r _FILE="$HOME/.bashrc"
+    declare -r _PYTHONBIN=$( echo $_PYTHONURL \
         | sed "s/.*Python-\([0-9]\+\.[0-9]\+\)\.[0-9]\+.tar.xz/python\1/" \
         )
 
-    notify 1 "update_bashrc: python bin:$_pythonbin"
+    notify 1 "update_bashrc: python bin:$_PYTHONBIN"
 
-    cat <<EOT >> $_file
+    cat <<EOT >> $_FILE
 
 # python aliases
 
 alias rm="rm -i"
-alias pvc="$_pythonbin -m venv venv"
+alias pvc="$_PYTHONBIN -m venv venv"
 alias pva="source ./venv/bin/activate"
 
 EOT
@@ -147,13 +147,13 @@ EOT
 
 
 function install_python3 () {
-    declare __pyarc=$(basename $_PYTHONURL)
-    declare __pydir="/tmp/$(basename -s .tar.xz $_PYTHONURL)"
-    declare __pyasc
-    declare __pyascurl
-    declare __dummy
-    declare __filemd5
-    declare __pymd5
+    declare -r __PYARC=$(basename $_PYTHONURL)
+    declare -r __PYDIR="/tmp/$(basename -s .tar.xz $_PYTHONURL)"
+    declare __PYASC
+    declare __PYASCURL
+    declare __DUMMY
+    declare __FILEMD5
+    declare __PYMD5
 
     notify 1 "Installing python from $_PYTHONURL"
     if [[ $(check_url $_PYTHONURL) -ne 0 ]]; then
@@ -167,29 +167,29 @@ function install_python3 () {
     # imported signing key with:
     #    wget -O - https://keybase.io/ambv/pgp_keys.asc | gpg --import
     echo 
-    read -p "Enter signature/asc URL for Python archive: " __pyascurl
-    wget -c -P /tmp $__pyascurl
-    __pyasc="/tmp/$(basename $__pyascurl)"
-    gpg --verify $__pyasc "/tmp/$__pyarc"
-    read -p "Continue? " __dummy
+    read -p "Enter signature/asc URL for Python archive: " __PYASCURL
+    wget -c -P /tmp $__PYASCURL
+    __PYASC="/tmp/$(basename $__PYASCURL)"
+    gpg --verify $__PYASC "/tmp/$__PYARC"
+    read -p "Continue? " __DUMMY
     echo
-    read -p "Enter md5 signature for Python archive: " __pymd5
-    md5sum "/tmp/$__pyarc"
-    __filemd5=$(md5sum "/tmp/$__pyarc" | cut -d' ' -f 1)
-    if [[ "$__filemd5" == "$__pymd5" ]]; then 
+    read -p "Enter md5 signature for Python archive: " __PYMD5
+    md5sum "/tmp/$__PYARC"
+    __FILEMD5=$(md5sum "/tmp/$__PYARC" | cut -d' ' -f 1)
+    if [[ "$__FILEMD5" == "$__PYMD5" ]]; then 
         echo "MD5 matches"
     else
         echo "MD5 does not match"
     fi
-    read -p "Continue? " __dummy
+    read -p "Continue? " __DUMMY
 
-    tar -xvJf "/tmp/$__pyarc" -C /tmp
-    cd $__pydir && ./configure --enable-optimizations
-    make -j 8 -C $__pydir
+    tar -xvJf "/tmp/$__PYARC" -C /tmp
+    cd $__PYDIR && ./configure --enable-optimizations
+    make -j 8 -C $__PYDIR
 
     notify 1 ""
     notify 1 "installing Python" 
-    sudo make -C $__pydir altinstall 
+    sudo make -C $__PYDIR altinstall 
 }
 
 
@@ -207,10 +207,10 @@ if [[ $# -eq 0 ]]; then
     update_bashrc 
 
 else
-    declare _options
+    declare _OPTIONS
 
-    getopts "bsp" _options
-    case $_options in
+    getopts "bsp" _OPTIONS
+    case $_OPTIONS in
         s)  # update system
             update_system
             install_software $__DEVELOPMENTSOFTWARE

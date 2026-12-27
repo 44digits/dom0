@@ -1,7 +1,12 @@
 #!/bin/bash
+#
+# md127_mount
+#
+# Date: 2026.12.27
+#
 
-declare _DEVICE=/dev/xvdi
-declare _MOUNTPOINT=/home/user/mount/md127
+declare -r _DEVICE=/dev/xvdi
+declare -r _MOUNTPOINT=/home/user/mount/md127
 
 mount -o sync $_DEVICE $_MOUNTPOINT
 

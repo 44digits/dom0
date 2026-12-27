@@ -4,13 +4,13 @@
 # manage launching apps in specific vms
 # system tools, etc.
 #
-# 2020.03.11
+# Date: 2026.12.27
 
 source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../lib/qubes_functions"
-declare __notifylevel=1
+declare -r __NOTIFYLEVEL=1
 
-__DIALOGHEIGHT=770
-__DVMS=$(cat <<EOF | tr '[[:space:]]' ' '
+declare -r __DIALOGHEIGHT=770
+declare -r __DVMS=$(cat <<EOF | tr '[[:space:]]' ' '
     fedora-disp
     media-disp
     plus-disp
@@ -29,7 +29,7 @@ __DVMS=$(cat <<EOF | tr '[[:space:]]' ' '
 EOF
 )
 
-__APPS=$(cat <<EOF | tr '[[:space:]]' ' '
+declare -r __APPS=$(cat <<EOF | tr '[[:space:]]' ' '
     <pass>
     <search>
     <url>
@@ -64,81 +64,81 @@ __APPS=$(cat <<EOF | tr '[[:space:]]' ' '
 EOF
 )
 
-declare __DVM=fedora-disp
-declare __PLUSDVM=plus-disp
-declare __VPNDVM=vpn-disp
-declare __VPN_NETWORK=sys-vpn-ro
-declare __CONGY=congy
-declare __EMAIL=email
-declare __EPUB=epub
-declare __MEDIA=media
-declare __PRINTERDVM=printer-disp
-declare __GPG=gpg
-declare __FIREWALL=sys-firewall
-declare __qvm_run_options="-vp --color-stderr=37"
-#declare __lockme=/tmp/launcher.lock
-declare __DISPWAIT=20
+declare -r __DVM=fedora-disp
+declare -r __PLUSDVM=plus-disp
+declare -r __VPNDVM=vpn-disp
+declare -r __VPN_NETWORK=sys-vpn-ro
+declare -r __CONGY=congy
+declare -r __EMAIL=email
+declare -r __EPUB=epub
+declare -r __MEDIA=media
+declare -r __PRINTERDVM=printer-disp
+declare -r __GPG=gpg
+declare -r __FIREWALL=sys-firewall
+declare -r __QVM_RUN_OPTIONS="-vp --color-stderr=37"
+#declare __LOCKME=/tmp/launcher.lock
+declare -r __DISPWAIT=20
 #declare __CAMERA="sys-usb:1-10.3"  #046d_HD_Webcam_C525_25AE2A60                          congy
-declare __CAMERA=$(qvm-usb \
+declare -r __CAMERA=$(qvm-usb \
         | grep C525 \
         | cut -d' ' -f1)
 
 
 function get_vmname () {
-    declare _vms=$(qvm-ls --raw-list --running --exclude dom0 --all \
+    declare -r _VMS=$(qvm-ls --raw-list --running --exclude dom0 --all \
         | sort \
         | tr '[[:space:]]' ' ')
 
-    declare _vm=$(zenity_list $__DVMS $_vms )
-    echo $_vm
+    declare -r _VM=$(zenity_list $__DVMS $_VMS )
+    echo $_VM
 }
 
 
 function qube_num_running () {
-    declare _num_running
+    declare _NUM_RUNNING
 
-    _num_running=$(qvm-ls --running --raw-list \
+    _NUM_RUNNING=$(qvm-ls --running --raw-list \
         | grep -v 'dom0' \
         | wc -l)
-    echo $_num_running
+    echo $_NUM_RUNNING
 }
 
 
 
 function qvm_firefox () {
-    declare _vm="$1"
-    declare _url="${@:2}"
+    declare -r _VM="$1"
+    declare -r _URL="${@:2}"
 
     qvm-run \
-        $__qvm_run_options \
-        --dispvm=$_vm \
-        "firefox $_url && sudo shutdown" &
+        $__QVM_RUN_OPTIONS \
+        --dispvm=$_VM \
+        "firefox $_URL && sudo shutdown" &
     sleep $__DISPWAIT
 }
 
 
 
 function qvm_chrome () {
-    declare _vm="$1"
-    declare _url="${@:2}"
+    declare -r _VM="$1"
+    declare -r _URL="${@:2}"
 
     qvm-run \
-        $__qvm_run_options \
-        --dispvm=$_vm \
-        "chromium --password-store=basic $_url && sudo shutdown" &
+        $__QVM_RUN_OPTIONS \
+        --dispvm=$_VM \
+        "chromium --password-store=basic $_URL && sudo shutdown" &
     sleep $__DISPWAIT
 }
 
 
 
 function firefox_plugins () {
-    declare _urls=$(tr -s [:space:] ' ' <<EOF
+    declare -r _URLS=$(tr -s [:space:] ' ' <<EOF
         https://addons.mozilla.org/en-US/firefox/addon/ublock-origin/
         https://addons.mozilla.org/en-US/firefox/addon/privacy-badger17/
         https://addons.mozilla.org/en-US/firefox/addon/print-edit-we
 EOF
     )
-    qvm_firefox $__DVM "$_urls"
+    qvm_firefox $__DVM "$_URLS"
 
 #        https://addons.mozilla.org/en-US/firefox/addon/noscript/
 #        https://addons.mozilla.org/en-US/firefox/addon/adblock-plus/
@@ -150,31 +150,32 @@ EOF
 
 
 function printer_connect () {
-    declare _vm="$1"
+    declare -r _VM="$1"
+    declare _COMMANDS
 
     qvm-start \
         --skip-if-running \
         printer
-    qube_install_software "$_vm" "cups-client"
+    qube_install_software "$_VM" "cups-client"
 
-    _commands=$(cat <<EOF
+    _COMMANDS=$(cat <<EOF
         mkdir -p /etc/cups
         echo ServerName  127.0.0.1:631 >> /etc/cups/client.conf
 
 EOF
     )
 
-    qube_run_commands $_vm "root" "$_commands"
+    qube_run_commands $_VM "root" "$_COMMANDS"
     qvm-run \
-        $__qvm_run_options \
-        "$_vm" \
+        $__QVM_RUN_OPTIONS \
+        "$_VM" \
         "qvm-connect-tcp 631:printer:631" &
 
 }
 
 
 function firefox_work () {
-    declare _urls=$(tr -s [:space:] ' ' <<EOF
+    declare -r _URLS=$(tr -s [:space:] ' ' <<EOF
         http://workflowy.com/login/
         https://www.notion.so/login
         https://evernote.com/Login.action
@@ -182,7 +183,7 @@ function firefox_work () {
         https://www.commafeed.com
 EOF
     )
-    qvm_firefox $__DVM "$_urls"
+    qvm_firefox $__DVM "$_URLS"
 }
 
 
@@ -194,26 +195,26 @@ function chrome_linkedin () {
 
 
 function launch_explorer () {
-    declare _vm=$1
-    declare _ostype=$( qube_get_distribution $_vm )
+    declare -r _VM=$1
+    declare -r _OSTYPE=$( qube_get_distribution $_VM )
 
-    case $_ostype in
+    case $_OSTYPE in
         "debian")
             qvm-run \
-                $__qvm_run_options \
-                "$_vm" \
+                $__QVM_RUN_OPTIONS \
+                "$_VM" \
                 "nemo" &
             ;;
 
         "fedora")
             qvm-run \
-                $__qvm_run_options \
-                "$_vm" \
+                $__QVM_RUN_OPTIONS \
+                "$_VM" \
                 "thunar" &
             ;;
 
         *)
-            notify 0 "ERROR: qube_update: unknown OStype:$_ostype"
+            notify 0 "ERROR: qube_update: unknown OStype:$_OSTYPE"
             exit 1
             ;;
     esac
@@ -222,23 +223,24 @@ function launch_explorer () {
 
 
 function get_vpn_qubename () {
-    declare _vpnname=$(qvm-ls --fields NAME,TEMPLATE --running \
+    declare -r _VPNNAME=$(qvm-ls --fields NAME,TEMPLATE --running \
         | grep $__VPNDVM \
         | cut -f 1 -d ' '
         )
 
-    echo $_vpnname
+    echo $_VPNNAME
 }
 
 
 
 function qube_vpn () {
-    declare _vpndvm
-    declare _x
-    declare _localdir=$(dirname "$0")
+    declare _VPNDVM
+    declare _X
+    declare _XX
+    declare -r _LOCALDIR=$(dirname "$0")
 
     # add hostnames to media
-    $_localdir/qube_hostnames media
+    $_LOCALDIR/qube_hostnames media
     qvm-run \
         media \
         "nemo" &
@@ -246,52 +248,52 @@ function qube_vpn () {
     qvm-start \
         --skip-if-running \
         $__VPN_NETWORK &
-    read -p "Waiting for vpn..." _x
+    read -p "Waiting for vpn..." _X
 
     qvm-run \
         --dispvm=$__VPNDVM \
         "/home/user/startup" &
 
     # zenity_fix --info --title "VPN" --text "Waiting to kill VPN"
-    read -ep $'\nWaiting to kill VPN...\n\n' _xx
+    read -ep $'\nWaiting to kill VPN...\n\n' _XX
 
-    _vpndvm=$(get_vpn_qubename)
+    _VPNDVM=$(get_vpn_qubename)
 
-    notify 2 "qube_vpn found:$_vpndvm"
+    notify 2 "qube_vpn found:$_VPNDVM"
 
-    qvm-kill $_vpndvm
+    qvm-kill $_VPNDVM
     qvm-shutdown $__VPN_NETWORK
 }
 
 
 
 function install_posttrello () {
-    declare _destqube=$1
-    declare _f
-    declare _mydir=$(dirname "$0")
+    declare -r _DESTQUBE=$1
+    declare _F
+    declare -r _MYDIR=$(dirname "$0")
 
     cat <<EOF |
-    $_mydir/utilities/postTrello
-    $_mydir/utilities/postTrello.secrets
+    $_MYDIR/utilities/postTrello
+    $_MYDIR/utilities/postTrello.secrets
 EOF
 
-    while read _f; do
-        notify 2 "transferring $_f -> $_destqube"
+    while read _F; do
+        notify 2 "transferring $_F -> $_DESTQUBE"
         qvm-copy-to-vm \
-            $_destqube \
-            $_f
+            $_DESTQUBE \
+            $_F
     done
 }
 
 
 
 function get_winvmname () {
-    declare _vms=$(qvm-ls --raw-data --fields=NAME,IP  \
+    declare -r _VMS=$(qvm-ls --raw-data --fields=NAME,IP  \
         | grep -i "win" \
         | tr '[[:space:]]' ' ')
 
-    declare _winvm=$(zenity_list $_vms )
-    echo $_winvm
+    declare -r _WINVM=$(zenity_list $_VMS )
+    echo $_WINVM
 }
 
 
@@ -300,12 +302,12 @@ function win_start () {
     #   allow incoming traffice for RDP in firewall
     #"iptables -I FORWARD 2 -s 10.137.0.0/24 -d 10.137.0.39 -j ACCEPT"
 
-    declare __VM=$(get_winvmname)
-    declare _WINVM=$(echo $__VM | cut -d '|' -f1)
-    declare _WINIP=$(echo $__VM | cut -d '|' -f2)
+    declare -r __VM=$(get_winvmname)
+    declare -r _WINVM=$(echo $__VM | cut -d '|' -f1)
+    declare -r _WINIP=$(echo $__VM | cut -d '|' -f2)
 
     qvm-run \
-        $__qvm_run_options \
+        $__QVM_RUN_OPTIONS \
         -u root \
         sys-firewall \
         "nft add rule ip qubes custom-forward ip saddr 10.137.0.0/24 ip daddr $_WINIP ct state new,established,related counter accept"
@@ -317,10 +319,10 @@ function win_start () {
 
 
 function thunderbird_local () {
-    #qvm-run -u root $__qvm_run_options $__EMAIL "/home/user/fix_locale"
-    #qvm-run $__qvm_run_options $__EMAIL "/home/user/thunderbird_timefix" &
+    #qvm-run -u root $__QVM_RUN_OPTIONS $__EMAIL "/home/user/fix_locale"
+    #qvm-run $__QVM_RUN_OPTIONS $__EMAIL "/home/user/thunderbird_timefix" &
     qvm-run \
-        $__qvm_run_options \
+        $__QVM_RUN_OPTIONS \
         $__EMAIL \
         "thunderbird" &
     wait_qube_startup $__EMAIL
@@ -329,27 +331,28 @@ function thunderbird_local () {
 
 
 function qube_shutdown () {
-    declare _dispvm
-    declare _displist=$(qvm-ls --raw-data --running --fields name \
+    declare _DISPVM
+    declare _VM
+    declare -r _DISPLIST=$(qvm-ls --raw-data --running --fields name \
         | grep disp
         )
 
-    while read -r _dispvm <&3; do
-        notify 2 "qube_shutdown: --$_dispvm--"
-        qvm-kill $_dispvm
-    done 3<<< "$_displist"
+    while read -r _DISPVM <&3; do
+        notify 2 "qube_shutdown: --$_DISPVM--"
+        qvm-kill $_DISPVM
+    done 3<<< "$_DISPLIST"
 
-    declare _runninglist=$(qvm-ls --raw-data --running --fields name \
+    declare -r _RUNNINGLIST=$(qvm-ls --raw-data --running --fields name \
         | grep -v sys-firewall \
         | grep -v sys-net \
         | grep -v sys-usb \
         | grep -v dom0
         )
 
-    while read -r _vm <&3; do
-        notify 2 "qube_shutdown: --$_vm--"
-        qvm-shutdown --wait $_vm
-    done 3<<< "$_runninglist "
+    while read -r _VM <&3; do
+        notify 2 "qube_shutdown: --$_VM--"
+        qvm-shutdown --wait $_VM
+    done 3<<< "$_RUNNINGLIST "
 
     qvm-shutdown --wait sys-usb
     qvm-shutdown --wait sys-firewall
@@ -363,28 +366,28 @@ function qube_shutdown () {
 
 
 # function safe_execute_vm () {
-#     declare _vm=$1
-#     declare _command=${@:2}
+#     declare _VM=$1
+#     declare _COMMAND=${@:2}
 #
-#     notify 2 "safe_execute_vm: vm:$_vm with $_command"
+#     notify 2 "safe_execute_vm: vm:$_VM with $_COMMAND"
 #
-#     if [[ $(qube_get_state $_vm) == "Running" ]]; then
-#         eval $_command &
+#     if [[ $(qube_get_state $_VM) == "Running" ]]; then
+#         eval $_COMMAND &
 #     else
-#         safe_execute $_command
+#         safe_execute $_COMMAND
 #     fi
 # }
 
 
 
 # function safe_execute () {
-#     declare _command=$@
+#     declare _COMMAND=$@
 #
-#     notify 2 "safe_execute: $_command"
+#     notify 2 "safe_execute: $_COMMAND"
 #
 #     lockit
 #     wait_disk_ready
-#     eval $_command &
+#     eval $_COMMAND &
 #     unlockit
 #
 #     notify 2 "safe_execute: evaled"
@@ -394,14 +397,14 @@ function qube_shutdown () {
 #
 # function unlockit () {
 #     sleep 1
-#     rmdir $__lockme
+#     rmdir $__LOCKME
 #     notify 2 "unlockit: lock removed"
 # }
 #
 #
 #
 # function lockit () {
-#     while ! mkdir $__lockme 2>/dev/null; do
+#     while ! mkdir $__LOCKME 2>/dev/null; do
 #         notify 2 "lockit: waiting"
 #         sleep 1
 #     done
@@ -412,53 +415,55 @@ function qube_shutdown () {
 
 
 function launcher_main () {
-    # declare _app_selected=$(zenity_fix \
+    declare _VM=""
+
+    # declare _APP_SELECTED=$(zenity_fix \
     #     --height=$__DIALOGHEIGHT \
     #     --list \
     #     --title="Application" \
     #     --column="Application" \
     #     $__APPS)
 
-    declare _app_selected=$(zenity_list \
+    declare -r _APP_SELECTED=$(zenity_list \
         $__APPS)
 
-    if [[ "$_app_selected" ]]; then
-        case $_app_selected in
+    if [[ "$_APP_SELECTED" ]]; then
+        case $_APP_SELECTED in
            '<pass>')
-                declare _loginfile="logins_2026"
-                declare _passstring
-                read -ep $'\nPassword: ' _passstring
+                declare -r _LOGINFILE="logins_2026"
+                declare _PASSSTRING
+                read -ep $'\nPassword: ' _PASSSTRING
 
-                if [[ ! -z "$_passstring" ]]; then
+                if [[ ! -z "$_PASSSTRING" ]]; then
                     qvm-run \
-                        $__qvm_run_options \
+                        $__QVM_RUN_OPTIONS \
                         $__GPG \
-                        "xfce4-terminal --geometry=160x10 -e 'bash -c \"grep -i $_passstring $_loginfile;bash\" '" &
+                        "xfce4-terminal --geometry=160x10 -e 'bash -c \"grep -i $_PASSSTRING $_LOGINFILE;bash\" '" &
                     wait_qube_startup $__GPG
                 fi
                 ;;
 
             '<search>')
-                declare _searchstring
-                read -ep $'\nSearch terms:' _searchstring
+                declare _SEARCHSTRING
+                read -ep $'\nSearch terms:' _SEARCHSTRING
 
-                if [[ ! -z "$_searchstring" ]]; then
-                    qvm_firefox $__DVM "-search \"$_searchstring\""
+                if [[ ! -z "$_SEARCHSTRING" ]]; then
+                    qvm_firefox $__DVM "-search \"$_SEARCHSTRING\""
                 fi
                 ;;
 
             '<url>')
-                declare _url
-                read -ep $'\nURL: ' _url
-                qvm_firefox $__DVM "$_url"
+                declare _URL
+                read -ep $'\nURL: ' _URL
+                qvm_firefox $__DVM "$_URL"
                 ;;
 
             democracynow.org | aljazeera.com)
-                qvm_chrome $__PLUSDVM "$_app_selected"
+                qvm_chrome $__PLUSDVM "$_APP_SELECTED"
                 ;;
 
             google.com | gmail.com | privateemail.com)
-                qvm_firefox $__DVM $_app_selected
+                qvm_firefox $__DVM $_APP_SELECTED
                 ;;
 
             linkedin.com)
@@ -475,13 +480,13 @@ function launcher_main () {
 
             # apps to run in any vm or dvm
             arrange)
-                declare _mydir=$(dirname "$0")
-                exec $_mydir/qube_arrangewindows
+                declare -r _MYDIR=$(dirname "$0")
+                exec $_MYDIR/qube_arrangewindows
                 ;;
 
             classicFM)
                 qvm-run \
-                    $__qvm_run_options \
+                    $__QVM_RUN_OPTIONS \
                     $__MEDIA \
                     "vlc /home/user/media/ClassicFMMP3.m3u" &
                 wait_qube_startup $__MEDIA
@@ -489,61 +494,61 @@ function launcher_main () {
 
             chromium)
                 qvm_chrome $__PLUSDVM
-                wait_qube_startup $_vm
+                wait_qube_startup $_VM
                 ;;
 
             firefox | gvim | xterm | xfce4-terminal)
                 clear
-                declare _vm=$(get_vmname)
+                _VM=$(get_vmname)
 
-                if [[ "$_vm" ]]; then
-                    if [[ "$_vm" == *"-disp"* ]]; then
+                if [[ "$_VM" ]]; then
+                    if [[ "$_VM" == *"-disp"* ]]; then
                         qvm-run \
-                            $__qvm_run_options \
-                            --dispvm=$_vm \
-                            "$_app_selected && sudo shutdown" &
+                            $__QVM_RUN_OPTIONS \
+                            --dispvm=$_VM \
+                            "$_APP_SELECTED && sudo shutdown" &
                         sleep $__DISPWAIT
 
                     else
                         qvm-run \
-                            $__qvm_run_options \
-                            $_vm \
-                            "$_app_selected" &
-                        wait_qube_startup $_vm
+                            $__QVM_RUN_OPTIONS \
+                            $_VM \
+                            "$_APP_SELECTED" &
+                        wait_qube_startup $_VM
                     fi
                 fi
                 ;;
 
             hostnames)
                 clear
-                declare _vm=$(get_vmname)
-                if [[ "$_vm" ]]; then
-                    declare _localdir=$(dirname "$0")
-                    exec $_localdir/qube_hostnames $_vm
+                _VM=$(get_vmname)
+                if [[ "$_VM" ]]; then
+                    declare -r _LOCALDIR=$(dirname "$0")
+                    exec $_LOCALDIR/qube_hostnames $_VM
                 fi
                 ;;
 
             postTrello)
                 clear
-                declare _vm=$(get_vmname)
-                if [[ "$_vm" ]]; then
-                    install_posttrello $_vm
+                _VM=$(get_vmname)
+                if [[ "$_VM" ]]; then
+                    install_posttrello $_VM
                 fi
                 ;;
             # apps for specific vms
             insperity)
                 qvm_firefox $__DVM https://portal.insperity.com
 
-                declare _loginfile="logins_2024"
+                declare -r _LOGINFILE="logins_2024"
                 qvm-run \
-                    $__qvm_run_options \ $__GPG \
-                    "xfce4-terminal --geometry=115x10 -e 'bash -c \"grep -i insperity $_loginfile;bash\" '"
+                    $__QVM_RUN_OPTIONS \ $__GPG \
+                    "xfce4-terminal --geometry=115x10 -e 'bash -c \"grep -i insperity $_LOGINFILE;bash\" '"
                 wait_qube_startup $__GPG
                 ;;
 
             calibre)
                 qvm-run \
-                    $__qvm_run_options \
+                    $__QVM_RUN_OPTIONS \
                     $__EPUB \
                     "calibre" &
                 wait_qube_startup $__EPUB
@@ -554,7 +559,7 @@ function launcher_main () {
                 ;;
             kodi)
                 qvm-run \
-                    $__qvm_run_options \
+                    $__QVM_RUN_OPTIONS \
                     $__MEDIA \
                     "kodi" &
                 wait_qube_startup $__MEDIA
@@ -562,15 +567,15 @@ function launcher_main () {
 
             explorer)
                 clear
-                declare _vm=$(get_vmname)
+                _VM=$(get_vmname)
 
-                if [[ "$_vm" ]]; then
-                    launch_explorer $_vm
+                if [[ "$_VM" ]]; then
+                    launch_explorer $_VM
                 fi
                 ;;
             scan)
                 qvm-run \
-                    $__qvm_run_options \
+                    $__QVM_RUN_OPTIONS \
                     --dispvm=$__PRINTERDVM \
                     "xterm -e scanBro && sudo shutdown" &
                 sleep $__DISPWAIT
@@ -583,7 +588,7 @@ function launcher_main () {
             # system maintenance
             ping)
                 qvm-run \
-                    $__qvm_run_options \
+                    $__QVM_RUN_OPTIONS \
                     $__FIREWALL \
                     'xterm -e ping google.com' &
                 ;;
@@ -592,10 +597,10 @@ function launcher_main () {
                 ;;
             printer-connect)
                 clear
-                declare _vm=$(get_vmname)
+                _VM=$(get_vmname)
 
-                if [[ "$_vm" ]]; then
-                    printer_connect $_vm
+                if [[ "$_VM" ]]; then
+                    printer_connect $_VM
                 fi
                 ;;
             shutdown)
@@ -603,14 +608,14 @@ function launcher_main () {
                 ;;
             startup)
                 qvm-run \
-                    $__qvm_run_options \
+                    $__QVM_RUN_OPTIONS \
                     $__MEDIA \
                     "vlc /home/user/media/ClassicFMMP3.m3u" &
                 #wait_qube_startup $__MEDIA
                 sleep 3
 
                 qvm-run \
-                    $__qvm_run_options \
+                    $__QVM_RUN_OPTIONS \
                     slack \
                     "/usr/bin/slack" &
                 sleep 3
@@ -619,7 +624,7 @@ function launcher_main () {
                 sleep 3
 
                 qvm-run \
-                    $__qvm_run_options \
+                    $__QVM_RUN_OPTIONS \
                     duke \
                     "firefox https://outlook.office.com" &
                 sleep 3
@@ -646,13 +651,13 @@ function launcher_main () {
                 firefox_work
                 sleep 3
                 qvm-run \
-                    $__qvm_run_options \
+                    $__QVM_RUN_OPTIONS \
                     study \
                     firefox &
                 sleep 3
 
                 qvm-run \
-                    $__qvm_run_options \
+                    $__QVM_RUN_OPTIONS \
                     $__MEDIA \
                     "vlc /home/user/media/ClassicFMMP3.m3u" &
                 wait_qube_startup $__MEDIA

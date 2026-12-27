@@ -4,6 +4,8 @@
 # Runs in the backup qube as /home/user/bin/mount-backup. Returns once the mount is up.
 # qube_backup loads each qube's directory tree into the cache (vfs/refresh)
 # just before backing that qube up.
+#
+# Date: 2026.12.27
 set -euo pipefail
 
 declare -r SRC="BB01:"

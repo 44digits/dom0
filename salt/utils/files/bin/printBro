@@ -1,13 +1,20 @@
 #!/bin/bash
+#
+# printBro
+#
+# Date: 2026.12.27
+#
+
+declare F
 
 echo "Printme:"
 
 if [ $# -eq 0 ] ; then 
     echo "ERROR: no files!"
 else
-    for f in "$@"; do
-        echo " - printing - $f"
-        lp -d MFCL2710DW -o PageSize=Letter $f
+    for F in "$@"; do
+        echo " - printing - $F"
+        lp -d MFCL2710DW -o PageSize=Letter $F
     done
 fi
 

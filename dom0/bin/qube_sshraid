@@ -3,15 +3,15 @@
 # qube_sshraid
 # make qube for sharing raid device
 #
-# Date: 2020.05.29
+# Date: 2026.12.27
 
 
 
-declare _raiddevice="dom0:md127"
-declare _mountpoint="/mnt/raid"
-declare __qvm_run_options="${__qvm_run_options:-"-p --color-stderr=37"}"
-declare __dialogheight=600
-declare _dvm=fedora-30-dvm
+declare -r _RAIDDEVICE="dom0:md127"
+declare -r _RAID_MOUNTPOINT="/mnt/raid"
+declare __QVM_RUN_OPTIONS="${__QVM_RUN_OPTIONS:-"-p --color-stderr=37"}"
+declare -r __DIALOGHEIGHT=600
+declare -r _DVM_TEMPLATE=fedora-30-dvm
 
 set -e 
 
@@ -20,117 +20,117 @@ source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../lib/qubes_functions"
 
 
 function check_device () {
-    declare _device=$1
+    declare -r _DEVICE=$1
 
-    qvm-device block ls | grep $_device
+    qvm-device block ls | grep $_DEVICE
 }
 
 
 
 function get_deviceid () {
-    declare _vm=$1
-    declare _deviceid
-    _deviceid=$(qvm-run $__qvm_run_options $_vm "lsblk | tac | grep -m 1 . | cut -d' ' -f 1")
+    declare -r _VM=$1
+    declare _DEVICEID
+    _DEVICEID=$(qvm-run $__QVM_RUN_OPTIONS $_VM "lsblk | tac | grep -m 1 . | cut -d' ' -f 1")
 
-    notify 2 "get_deviceid: $_deviceid"
-    echo "$_deviceid"
+    notify 2 "get_deviceid: $_DEVICEID"
+    echo "$_DEVICEID"
 }
 
 
 
 function attach_device () {
-    declare _vm=$1
-    declare _device=$2
-    declare _mountpoint=$3
-    declare _deviceid
+    declare -r _VM=$1
+    declare -r _DEVICE=$2
+    declare -r _MOUNTPOINT=$3
+    declare _DEVICEID
 
-    notify 2 "attach_device: qvm-device block attach $_vm $_device (on $_mountpoint)"
+    notify 2 "attach_device: qvm-device block attach $_VM $_DEVICE (on $_MOUNTPOINT)"
     # perform run action to wake up qube
-    qvm-run $__qvm_run_options -u root $_vm "mkdir -p $_mountpoint"
+    qvm-run $__QVM_RUN_OPTIONS -u root $_VM "mkdir -p $_MOUNTPOINT"
 
-    qvm-device block attach $_vm $_device
-    _deviceid=$(get_deviceid $_vm)
-    qvm-run $__qvm_run_options -u root $_vm "chmod a+rwx $_mountpoint"
-    qvm-run $__qvm_run_options -u root $_vm "mount /dev/$_deviceid $_mountpoint"
+    qvm-device block attach $_VM $_DEVICE
+    _DEVICEID=$(get_deviceid $_VM)
+    qvm-run $__QVM_RUN_OPTIONS -u root $_VM "chmod a+rwx $_MOUNTPOINT"
+    qvm-run $__QVM_RUN_OPTIONS -u root $_VM "mount /dev/$_DEVICEID $_MOUNTPOINT"
 
-    declare _mounted=$(qvm-run $__qvm_run_options $_vm "grep $_mountpoint /proc/mounts")
-    if [[ -z $_mounted ]]; then
-        notify 0 "ERROR: attach_device /dev/$_deviceid not mounted"
+    declare -r _MOUNTED=$(qvm-run $__QVM_RUN_OPTIONS $_VM "grep $_MOUNTPOINT /proc/mounts")
+    if [[ -z $_MOUNTED ]]; then
+        notify 0 "ERROR: attach_device /dev/$_DEVICEID not mounted"
         exit 1
     else
-        notify 2 "attach_device: /dev/$_deviceid"
-        echo "/dev/$_deviceid"
+        notify 2 "attach_device: /dev/$_DEVICEID"
+        echo "/dev/$_DEVICEID"
     fi
 }
 
 
 
 function detach_device () {
-    declare _vm=$1
-    declare _device=$2
-    declare _mountpoint=$3
+    declare -r _VM=$1
+    declare -r _DEVICE=$2
+    declare -r _MOUNTPOINT=$3
 
-    qvm-run $__qvm_run_options $_vm "sync"
+    qvm-run $__QVM_RUN_OPTIONS $_VM "sync"
     sleep 2
 
-    qvm-run $__qvm_run_options -u root $_vm "umount $_mountpoint"
+    qvm-run $__QVM_RUN_OPTIONS -u root $_VM "umount $_MOUNTPOINT"
     sleep 2
-    qvm-device block detach $_vm $_device
-    notify 2 "detach_device: $_vm $_device"
+    qvm-device block detach $_VM $_DEVICE
+    notify 2 "detach_device: $_VM $_DEVICE"
 }
 
 
 
 function dvm_setup {
-    declare _dvm=$1
-    declare _commands
+    declare -r _DVM=$1
+    declare _COMMANDS
 
-    notify 2 "--dvm_setup:$_dvm"
+    notify 2 "--dvm_setup:$_DVM"
 
-    _commands=$(cat <<EOF
+    _COMMANDS=$(cat <<EOF
         dnf -y install passwd openssh-server
         passwd user
         systemctl start sshd
 EOF
 )
 
-    qube_run_commands $_dvm "root" "$_commands"
-    qvm-portfwd-iptables $_dvm 22 tcp
+    qube_run_commands $_DVM "root" "$_COMMANDS"
+    qvm-portfwd-iptables $_DVM 22 tcp
 }
 
 
 
 function main () {
-    declare _cmd
-    declare _sshvm
-    declare _deviceid
-    declare _disposablelist01
-    declare _disposablelist02
-    declare _userinput
+    declare _CMD
+    declare _SSHVM
+    declare _DEVICEID
+    declare _DISPOSABLELIST01
+    declare _DISPOSABLELIST02
+    declare _USERINPUT
 
     notify 1 "Qube SSH starting..."
-    check_device $_raiddevice
+    check_device $_RAIDDEVICE
 
     # unable to run qvm-run in funciton without hanging
-    _disposablelist01=$(qvm-ls --raw-list | grep disp)
-    _cmd="qvm-run --dispvm=fedora-30-dvm 'xterm'"
-    $_cmd &
+    _DISPOSABLELIST01=$(qvm-ls --raw-list | grep disp)
+    _CMD="qvm-run --dispvm=fedora-30-dvm 'xterm'"
+    $_CMD &
     sleep 30
-    _disposablelist02=$(qvm-ls --raw-list | grep disp)
+    _DISPOSABLELIST02=$(qvm-ls --raw-list | grep disp)
     
-    _sshvm=$(comm -13 \
-        <(echo $_disposablelist01 | tr ' ' '\n') \
-        <(echo $_disposablelist02 | tr ' ' '\n'))
-    notify 2 "--started _sshvm:$_sshvm"
+    _SSHVM=$(comm -13 \
+        <(echo $_DISPOSABLELIST01 | tr ' ' '\n') \
+        <(echo $_DISPOSABLELIST02 | tr ' ' '\n'))
+    notify 2 "--started _SSHVM:$_SSHVM"
 
-    dvm_setup $_sshvm
-    _deviceid=$(attach_device $_sshvm $_raiddevice $_mountpoint)
+    dvm_setup $_SSHVM
+    _DEVICEID=$(attach_device $_SSHVM $_RAIDDEVICE $_RAID_MOUNTPOINT)
 
     echo "Waiting to kill ssh dvm..."
-    read _userinput
+    read _USERINPUT
 
-    detach_device $_sshvm $_raiddevice $_mountpoint
-    qvm-shutdown -v $_sshvm
+    detach_device $_SSHVM $_RAIDDEVICE $_RAID_MOUNTPOINT
+    qvm-shutdown -v $_SSHVM
 
     notify 1 "...Qube SSH finished"
 }

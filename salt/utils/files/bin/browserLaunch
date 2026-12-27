@@ -1,6 +1,11 @@
 #!/bin/bash
+#
+# browserLaunch
+#
+# Date: 2026.12.27
+#
 
-declare _RESPONSE=$(zenity \
+declare -r _RESPONSE=$(zenity \
     --forms \
     --title="Browser launch" \
     --text="Browser launch" \
@@ -9,8 +14,8 @@ declare _RESPONSE=$(zenity \
 
 [ $? -ne 0 ] && exit 1
 
-declare _BROWSERTYPE=$(echo "$_RESPONSE" | cut -d'|' -f1)
-declare _TEXT=$(echo "$_RESPONSE" | cut -d'|' -f2)
+declare -r _BROWSERTYPE=$(echo "$_RESPONSE" | cut -d'|' -f1)
+declare -r _TEXT=$(echo "$_RESPONSE" | cut -d'|' -f2)
 
 if [ "$_BROWSERTYPE" = "search" ]; then
     exec firefox --search "$_TEXT"

@@ -1,4 +1,9 @@
 #!/bin/bash
+#
+# qube_launcher_launch
+#
+# Date: 2026.12.27
+#
 
 xfce4-terminal -e "$(dirname "$(readlink -f "$0")")/qube_launcher" --geometry=40x45 &
 

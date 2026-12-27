@@ -1,4 +1,13 @@
 #!/bin/bash
+#
+# set_cardinfo
+#
+# Date: 2026.12.27
+#
+
+declare CARDNUMBER
+declare CODENUMBER
+declare EXPDATE
 
 echo "Enter card #"
 read CARDNUMBER

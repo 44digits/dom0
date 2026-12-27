@@ -1,3 +1,7 @@
+# xfce_wallpaper_config
+#
+# Date: 2026.12.27
+
 xfconf-query -c xfce4-desktop -p /backdrop/screen0/monitor0/workspace0/image-style -s 6
 xfconf-query -c xfce4-desktop -p /backdrop/screen0/monitor0/workspace0/last-image -s /home/ross/bin/img/sailboat_beach.jpg
 xfconf-query -c xfce4-desktop -p /backdrop/screen0/monitor1/workspace0/image-style -s 1

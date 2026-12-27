@@ -1,9 +1,11 @@
 #!/bin/bash
 
 # mount remote s3
+#
+# Date: 2026.12.27
 
-declare _BB=S3
-declare _MOUNTPOINT=/home/user/mount/s3
+declare -r _BB=S3
+declare -r _MOUNTPOINT=/home/user/mount/s3
 
 
 rclone mount $_BB: $_MOUNTPOINT \

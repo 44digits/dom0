@@ -8,12 +8,14 @@
 # Set before sourcing: BACKUP_VM, RUN_ID (unique per run; it also marks the
 # key in authorized_keys), TUNNEL_PORT and QVM_RUN_OPTS. The script must also
 # define notify(), and call access_stop and vm_stop_if_started when it exits.
+#
+# Date: 2026.12.27
 
 declare -r VM_TMP="/tmp/${RUN_ID}"      # in the qube: ssh key and tunnel pid
 declare -r SSH_OPTS="-F none -i ${VM_TMP}/key -o IdentitiesOnly=yes -o BatchMode=yes -p ${TUNNEL_PORT} -T -x -c aes128-gcm@openssh.com -o Compression=no -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR"
 
-ACCESS_VM=""        # qube that has a temporary key and tunnel now
-STARTED_VM=""       # qube the script started, to be shut down again
+declare ACCESS_VM=""        # qube that has a temporary key and tunnel now
+declare STARTED_VM=""       # qube the script started, to be shut down again
 
 # Make a temporary ssh key in <vm>, allow it in the backup qube, and open a
 # tunnel from <vm>:TUNNEL_PORT to the backup qube's ssh port.
@@ -45,6 +47,7 @@ EOF
     qvm-run "${QVM_RUN_OPTS[@]}" -u user "$VM" 'bash -s' <<EOF || return 1
         setsid nohup qvm-connect-tcp ${TUNNEL_PORT}:${BACKUP_VM}:22 </dev/null >/dev/null 2>&1 &
         echo \$! > '${VM_TMP}/tunnel.pid'
+        declare I
         for I in \$(seq 1 40); do
             if ssh ${SSH_OPTS} -o ConnectTimeout=2 user@localhost true </dev/null 2>/dev/null; then
                 exit 0
@@ -66,7 +69,7 @@ access_stop() {
 
     qvm-run "${QVM_RUN_OPTS[@]}" -u user "$BACKUP_VM" 'bash -s' <<EOF \
         || notify "WARNING: could not remove the key marked ${RUN_ID} from ${BACKUP_VM}:~/.ssh/authorized_keys"
-        F=~/.ssh/authorized_keys
+        declare -r F=~/.ssh/authorized_keys
         [ -f "\$F" ] || exit 0
         # Removes the key line and the blank line added before it.
         sed -i --follow-symlinks -e '/^\$/{N;/ ${RUN_ID}\$/d;P;D}' -e '/ ${RUN_ID}\$/d' "\$F"

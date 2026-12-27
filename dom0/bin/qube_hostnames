@@ -1,6 +1,13 @@
 #!/bin/bash
+#
+# qube_hostnames
+#
+# Date: 2026.12.27
+#
 
-VM=$1
+declare -r VM=$1
+declare HOSTLIST
+declare HOST
 
 read -r -d '' HOSTLIST <<EOF 
 192.168.1.35     plum
@@ -8,8 +15,8 @@ read -r -d '' HOSTLIST <<EOF
 
 EOF
 
-while read -r  h; do
-    echo "" | qvm-run -p $VM "echo $h | sudo tee -a /etc/hosts >/dev/null"
+while read -r  HOST; do
+    echo "" | qvm-run -p $VM "echo $HOST | sudo tee -a /etc/hosts >/dev/null"
 
 done <<<"$HOSTLIST"
 

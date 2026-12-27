@@ -8,7 +8,7 @@
 # Each qube gets a temporary ssh key for the backup qube, removed afterwards,
 # so qubes need no key setup and keep no access to the backup qube.
 #
-# Date: 2020.04.16
+# Date: 2026.12.27
 
 set -Eeuo pipefail
 
@@ -105,6 +105,7 @@ backup_setup() {
     # them still holding the pipe. The file is printed once the script exits.
     notify "-- ${BACKUP_VM}: mounting ${BACKUP_MOUNT}"
     qvm-run "${QVM_RUN_OPTS[@]}" -u user "$BACKUP_VM" 'bash -s' <<EOF
+        declare OUT RC
         OUT=\$(mktemp /tmp/mount-backup.XXXXXX)
         /home/user/bin/mount-backup </dev/null >"\$OUT" 2>&1
         RC=\$?
@@ -270,6 +271,7 @@ backup_shutdown() {
         if mountpoint -q '${BACKUP_MOUNT}'; then
             fusermount3 -u '${BACKUP_MOUNT}' || echo "warning: unmount of ${BACKUP_MOUNT} failed" >&2
         fi
+        declare I
         for I in \$(seq 1 30); do
             pgrep -x rclone >/dev/null || exit 0
             sleep 1
@@ -384,6 +386,7 @@ save_permissions() {
     # which rsync reports as well. The list is complete before it is sent.
     qvm-run "${QVM_RUN_OPTS[@]}" -u user "$VM" 'bash -s' <<EOF || return 1
         set -o pipefail
+        declare LIST
         LIST=\$(mktemp /tmp/qube_backup-perms.XXXXXX) || exit 1
         trap 'rm -f "\$LIST"' EXIT
         { find /home/user -ignore_readdir_race -xdev -mindepth 1 \\

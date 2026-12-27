@@ -1,7 +1,7 @@
 #!/bin/bash
 # printer config
 #   set up user to allow config of printer settings
-#   2024.01.23
+# Date: 2026.12.27
 
 
 sudo passwd user

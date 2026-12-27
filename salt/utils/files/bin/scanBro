@@ -1,11 +1,25 @@
 #!/bin/bash
+#
+# scanBro
+#
+# Date: 2026.12.27
+#
 
-TMPDIR=`pwd`
-DEVICEID=$(scanimage -L \
+declare -r TMPDIR=`pwd`
+declare -r DEVICEID=$(scanimage -L \
     | grep brother4 \
     | cut -d ' ' -f 2 \
     | tr -d "\`\'")
-SCANFORMAT="scan%03d.pnm"
+declare -r SCANFORMAT="scan%03d.pnm"
+declare FILENAME
+declare PAPERSIZE
+declare IMAGETYPE
+declare EDITIMAGE
+declare IMAGE_DIM
+declare RESIZE_DIM
+declare SANETYPE
+declare IMAGEMAGICKTYPE
+declare F
 
 echo "Device: $DEVICEID"
 
@@ -47,26 +61,26 @@ while [ 1 ]; do
         --resolution 200 \
         --batch=$SCANFORMAT
 
-    for f in $(ls *.pnm); do
-        /usr/bin/convert $f \
+    for F in $(ls *.pnm); do
+        /usr/bin/convert $F \
             -type $IMAGEMAGICKTYPE \
             -density 200 \
             -gamma .4 \
             -deskew 80% \
             -resample 200x200 \
             -resize $RESIZE_DIM \
-            "$TMPDIR/$f.jpg"
+            "$TMPDIR/$F.jpg"
 
         if [ "$EDITIMAGE" = "y" ]; then
-            /usr/bin/gimp "$TMPDIR/$f.jpg"
+            /usr/bin/gimp "$TMPDIR/$F.jpg"
         fi
 
-        /usr/bin/convert "$TMPDIR/$f.jpg" \
+        /usr/bin/convert "$TMPDIR/$F.jpg" \
             -contrast \
             -unsharp 50 \
             -compress JPEG \
             -quality 75 \
-            "$TMPDIR/$f.pdf"
+            "$TMPDIR/$F.pdf"
     done
 
     pdftk *pnm.pdf cat output "$FILENAME.pdf"
