@@ -2,7 +2,8 @@
 # work.template — runs in the template (debian-13-xfce-work).
 #
 # Installs the desktop, office, graphics and LaTeX packages that qube_admin
-# lists for its [plus] template, and nemo's Copy/Move to VM actions.
+# lists for its [plus] template, nemo's Copy/Move to VM actions, Claude
+# Desktop and WorkFlowy.
 
 include:
   - nemo
@@ -14,3 +15,51 @@ work-packages:
 {%- for pkg in work.packages %}
       - {{ pkg }}
 {%- endfor %}
+
+# Claude Desktop, from Anthropic's apt repository; it updates with the
+# template. The key and source entry are copies of the ones the package
+# writes, and are only put in place if missing: once installed, the package
+# keeps both up to date. Key fingerprint:
+#   31DD DE24 DDFA B679 F42D 7BD2 BAA9 29FF 1A7E CACE
+/usr/share/keyrings/claude-desktop-archive-keyring.asc:
+  file.managed:
+    - source: salt://work/files/claude-desktop-archive-keyring.asc
+    - user: root
+    - group: root
+    - mode: '0644'
+    - replace: False
+
+/etc/apt/sources.list.d/claude-desktop.list:
+  file.managed:
+    - source: salt://work/files/claude-desktop.list
+    - user: root
+    - group: root
+    - mode: '0644'
+    - replace: False
+    - require:
+      - file: /usr/share/keyrings/claude-desktop-archive-keyring.asc
+
+claude-desktop:
+  pkg.installed:
+    - refresh: True
+    - require:
+      - file: /etc/apt/sources.list.d/claude-desktop.list
+
+# WorkFlowy has no apt repository: fetch the pinned .deb through the Qubes
+# updates proxy, check its sha256 and install it. It does not update with the
+# template; to upgrade, change workflowy_version and workflowy_sha256 in
+# work/settings.jinja and apply again.
+work-workflowy:
+  cmd.run:
+    - shell: /bin/bash
+    - name: |
+        set -euo pipefail
+        tmp=$(mktemp -d -p /var/tmp)
+        trap 'rm -rf "$tmp"' EXIT
+        curl -fsSL --proxy {{ work.updates_proxy }} -o "$tmp/workflowy.deb" \
+            'https://github.com/workflowy/desktop/releases/download/v{{ work.workflowy_version }}/WorkFlowy-amd64.deb'
+        echo "{{ work.workflowy_sha256 }}  $tmp/workflowy.deb" | sha256sum -c --quiet -
+        DEBIAN_FRONTEND=noninteractive apt-get install -y "$tmp/workflowy.deb"
+    - unless: test "$(dpkg-query -W -f '${db:Status-Abbrev}${Version}' workflowy)" = 'ii {{ work.workflowy_version }}'
+    - require:
+      - pkg: work-packages

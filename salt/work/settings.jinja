@@ -13,6 +13,9 @@
     'vcpus': 6,
     'qrexec_timeout': 200,
     'private_size': 42949672960,
+    'updates_proxy': 'http://127.0.0.1:8082',
+    'workflowy_version': '4.3.2612241227',
+    'workflowy_sha256': 'de4837c9c4846b5b3518111f85f420ed8f15f3f1ce35bb2870f58fa377ffc8ed',
     'packages': [
         'audacity',
         'calibre',
@@ -64,6 +67,9 @@
   packages: the [plus] list in dom0/bin/qube_admin, with two virtual names
   replaced by the Debian 13 packages that provide them: exiftool is
   libimage-exiftool-perl, pdftk is pdftk-java.
+  workflowy_version and workflowy_sha256: change both together. Releases, with
+  the sha256 of each file: https://github.com/workflowy/desktop/releases
+  (WorkFlowy-amd64.deb, the file https://workflowy.com/download/ links to).
   netvm: qube_admin keeps work offline; here it has network access. Set '' for
   no network.
   memory and maxmem are in MB. private_size is in bytes (40 GiB); it only
