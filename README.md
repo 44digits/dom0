@@ -154,6 +154,14 @@ By hand: set up the rclone remotes `BB01:` and `S3:` in
 `~/.config/rclone/rclone.conf` in `backup`. They hold credentials, so salt does
 not install them.
 
+Then restore the qube's own home folder, in `backup`. Do this before the first
+`back-sync`: it deletes files from the backup that are not in the qube.
+
+```bash
+~/bin/back-restore --dry-run
+~/bin/back-restore
+```
+
 **Update**
 
 ```bash
