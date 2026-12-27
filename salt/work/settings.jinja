@@ -1,0 +1,71 @@
+{#
+  Settings for the work formula: one Debian template and the work AppVM.
+  Imported by every work/*.sls file.
+#}
+{% set work = {
+    'base_template': 'debian-13-xfce',
+    'template': 'debian-13-xfce-work',
+    'appvm': 'work',
+    'label': 'green',
+    'netvm': 'sys-firewall',
+    'memory': 900,
+    'maxmem': 6000,
+    'vcpus': 6,
+    'qrexec_timeout': 200,
+    'private_size': 42949672960,
+    'packages': [
+        'audacity',
+        'calibre',
+        'cheese',
+        'chromium',
+        'curl',
+        'eog',
+        'evince',
+        'libimage-exiftool-perl',
+        'ffmpeg',
+        'gimp',
+        'git',
+        'gnucash',
+        'imagemagick',
+        'inkscape',
+        'jmtpfs',
+        'lame',
+        'libdbd-sqlite3',
+        'librecad',
+        'libreoffice',
+        'libreoffice-gtk3',
+        'nautilus',
+        'nemo',
+        'otpclient',
+        'pdfarranger',
+        'pdftk-java',
+        'pitivi',
+        'python3-pip',
+        'python3-venv',
+        'remmina',
+        'rsync',
+        'screen',
+        'texlive',
+        'texlive-fonts-extra',
+        'texlive-fonts-recommended',
+        'texlive-latex-base',
+        'texlive-latex-extra',
+        'texlive-latex-recommended',
+        'texlive-xetex',
+        'tmux',
+        'vim-gtk3',
+        'vlc',
+        'wget',
+        'xournal',
+        'xsane',
+    ],
+} %}
+{#
+  packages: the [plus] list in dom0/bin/qube_admin, with two virtual names
+  replaced by the Debian 13 packages that provide them: exiftool is
+  libimage-exiftool-perl, pdftk is pdftk-java.
+  netvm: qube_admin keeps work offline; here it has network access. Set '' for
+  no network.
+  memory and maxmem are in MB. private_size is in bytes (40 GiB); it only
+  ever grows.
+#}
