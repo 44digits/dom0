@@ -17,6 +17,7 @@ declare -r BACKUP_MOUNT="/home/user/mount/backblaze"
 declare -r BACKUP_SUBDIR="angoor-backup/bak/qubes"  # relative to the B2 remote
 declare -r BACKUP_DEST="${BACKUP_MOUNT}/${BACKUP_SUBDIR}"
 declare -r CONFIG_DEST="${BACKUP_DEST}/_qube-config"
+declare -r PERMS_FILE="permissions.gz"             # in ${CONFIG_DEST}/<vm>/; read by qube_restore
 declare -r TUNNEL_PIDFILE="/tmp/qube_backup_tunnel.pid"
 declare -r SSH_OPTS="-p 2222 -T -x -c aes128-gcm@openssh.com -o Compression=no -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR"
 declare -r LOG_FILE="/tmp/qube_backup-$(date +%Y%m%d-%H%M%S).log"
@@ -427,6 +428,35 @@ backup_script() {
 EOF
 }
 
+# Save the mode of every file and folder in <vm>'s /home/user, because B2 does
+# not store them. Needs the ssh tunnel. The list is gzipped, with NUL-ended
+# "<type> <octal mode> <path>" entries, and is reapplied by qube_restore.
+# It may name files that rsync excludes; qube_restore skips missing ones.
+save_permissions() {
+    local -r VM="${1:?usage: save_permissions <vm>}"
+
+    trace "$@"
+    if [[ -n "$DRY_RUN" ]]; then
+        notify "-- ${VM}: (dry run) would save file permissions to ${CONFIG_DEST}/${VM}/${PERMS_FILE}"
+        return 0
+    fi
+
+    # find's exit code is ignored: it is non-zero for any unreadable folder,
+    # which rsync reports as well. The list is complete before it is sent.
+    qvm-run "${QVM_RUN_OPTS[@]}" -u user "$VM" 'bash -s' <<EOF || return 1
+        set -o pipefail
+        LIST=\$(mktemp /tmp/qube_backup-perms.XXXXXX) || exit 1
+        trap 'rm -f "\$LIST"' EXIT
+        { find /home/user -ignore_readdir_race -xdev -mindepth 1 \\
+            -name .cache -prune -o \\( -type f -o -type d \\) -printf '%y %m %P\\0'
+          true
+        } | gzip > "\$LIST" || exit 1
+        ssh ${SSH_OPTS} user@localhost \\
+            "mkdir -p '${CONFIG_DEST}/${VM}' && cat > '${CONFIG_DEST}/${VM}/${PERMS_FILE}'" < "\$LIST"
+EOF
+    notify "-- ${VM}: saved file permissions to ${CONFIG_DEST}/${VM}/${PERMS_FILE}"
+}
+
 # Back up one qube. Returns non-zero if any step failed; never exits the script.
 backup_vm() {
     local -r VM="${1:?usage: backup_vm <vm>}"
@@ -472,6 +502,11 @@ backup_vm() {
                 RC=1
                 ;;
         esac
+
+        if ! save_permissions "$VM"; then
+            notify "ERROR: ${VM}: could not save file permissions"
+            RC=1
+        fi
 
         tunnel_stop "$VM" || notify "WARNING: ${VM}: could not stop the ssh tunnel"
     else

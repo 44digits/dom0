@@ -1,135 +1,497 @@
 #!/bin/bash
 
 # qube_restore
-# restore qubes from raid 
+# Restore the /home/user files of qubes backed up with qube_backup.
+#
+# Usage: qube_restore [--dry-run|-n] [--yes|-y] [vm ...]
+#
+# Without qube names, restores the DEFAULT_BACKUP_VMS list in qube_backup.
+#
+# - Files that differ from the backup are overwritten, even if the qube's copy
+#   is newer. Files that are only in the qube are kept.
+# - File permissions are set to what they were at the last backup, if
+#   qube_backup saved them (backups before 2026-12-27 do not have them).
+# - Qubes must already exist. The qube settings that qube_backup saves in
+#   _qube-config are not applied.
+# - Each qube gets a temporary ssh key for the backup qube, removed afterwards,
+#   so a newly created qube can be restored without any setup.
 #
 # Date: 2021.06.03
 
+set -Eeuo pipefail
 
+SCRIPT_DIR="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+declare -r SCRIPT_DIR
 
-declare _backupdevice="sys-usb:md127"
-declare _mountpoint="/mnt/backup"
-declare _qubebackuplist
-declare __qvm_run_options="${__qvm_run_options:-"-p --color-stderr=37"}"
-declare __dialogheight=600
+declare -ra QVM_RUN_OPTS=(-p --filter-escape-chars --color-stderr=37)
+declare -r BACKUP_SCRIPT="${SCRIPT_DIR}/qube_backup"      # holds the default qube list
+# These must match qube_backup.
+declare -r BACKUP_VM="backup"
+declare -r BACKUP_MOUNT="/home/user/mount/backblaze"
+declare -r BACKUP_SUBDIR="angoor-backup/bak/qubes"        # relative to the B2 remote
+declare -r BACKUP_SRC="${BACKUP_MOUNT}/${BACKUP_SUBDIR}"
+declare -r PERMS_FILE="permissions.gz"
+declare -r RCLONE_RC="rclone rc"
+declare -r REFRESH_TIMEOUT=$((30 * 60))                   # max wait for one qube's directory listing
 
-set -e 
+RUN_ID="qube_restore-$(date +%Y%m%d-%H%M%S)-$$"
+declare -r RUN_ID                                         # also marks the key in authorized_keys
+declare -r LOG_FILE="/tmp/${RUN_ID}.log"
+declare -r VM_TMP="/tmp/${RUN_ID}"                        # in the qube: ssh key and tunnel pid
+declare -r TUNNEL_PORT=2223                               # qube_backup uses 2222
+declare -r SSH_OPTS="-F none -i ${VM_TMP}/key -o IdentitiesOnly=yes -o BatchMode=yes -p ${TUNNEL_PORT} -T -x -c aes128-gcm@openssh.com -o Compression=no -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR"
 
+# What cleanup() still has to undo.
+ACCESS_VM=""        # qube with a temporary key and tunnel
+STARTED_VM=""       # qube this script started
+MOUNT_STARTED=0     # 1 if this script mounted the backup
 
+DRY_RUN=""
+ASSUME_YES=0
+declare -a RESTORE_VMS=()
 
-function notify () {
-    cat <<< "$@" 1>&2
-    #:
+usage() {
+    printf 'Usage: %s [--dry-run|-n] [--yes|-y] [vm ...]\n' "$(basename "$0")"
 }
 
-
-
-function get_deviceid () {
-    declare _vm=$1
-    declare _deviceid
-    _deviceid=$(qvm-run $__qvm_run_options $_vm "lsblk | tac | grep -m 1 . | cut -d' ' -f 1")
-
-    notify "get_deviceid: $_deviceid"
-    echo "$_deviceid"
+# Timestamped, to stderr.
+notify() {
+    printf '[%s] %s\n' "$(date +%H:%M:%S)" "$*" >&2
 }
 
+# Print qube_backup's DEFAULT_BACKUP_VMS, one per line, without running it.
+default_vms() {
+    sed -n '/^declare -ra DEFAULT_BACKUP_VMS=($/,/^)/p' "$BACKUP_SCRIPT" \
+        | sed -e '1d' -e '$d' -e 's/#.*//' \
+        | tr -s '[:space:]' '\n' \
+        | sed '/^$/d'
+}
 
+parse_args() {
+    local VM
 
-function attach_device () {
-    declare _vm=$1
-    declare _device=$2
-    declare _mountpoint=$3
-    declare _deviceid
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            -n|--dry-run) DRY_RUN="--dry-run" ;;
+            -y|--yes) ASSUME_YES=1 ;;
+            -h|--help)
+                usage
+                exit 0
+                ;;
+            -*)
+                printf 'Unknown option: %s\n' "$1" >&2
+                usage >&2
+                exit 2
+                ;;
+            *) RESTORE_VMS+=("$1") ;;
+        esac
+        shift
+    done
 
-    notify "attach_device: qvm-device block attach $_vm $_device (on $_mountpoint)"
-    # perform run action to wake up qube
-    qvm-run $__qvm_run_options -u root $_vm "mkdir -p $_mountpoint"
+    if [[ ${#RESTORE_VMS[@]} -eq 0 ]]; then
+        mapfile -t RESTORE_VMS < <(default_vms)
+        if [[ ${#RESTORE_VMS[@]} -eq 0 ]]; then
+            notify "ERROR: could not read DEFAULT_BACKUP_VMS from ${BACKUP_SCRIPT}"
+            exit 1
+        fi
+    fi
 
-    qvm-device block attach $_vm $_device
-    _deviceid=$(get_deviceid $_vm)
-    qvm-run $__qvm_run_options -u root $_vm "chmod a+rwx $_mountpoint"
-    qvm-run $__qvm_run_options -u root $_vm "mount -o sync /dev/$_deviceid $_mountpoint"
+    for VM in "${RESTORE_VMS[@]}"; do
+        if [[ ! "$VM" =~ ^[a-zA-Z][a-zA-Z0-9_.-]*$ ]]; then
+            notify "ERROR: not a valid qube name: ${VM}"
+            exit 2
+        fi
+        if [[ "$VM" == "dom0" || "$VM" == "$BACKUP_VM" ]]; then
+            notify "ERROR: cannot restore ${VM} with this script"
+            exit 2
+        fi
+    done
+}
 
-    declare _mounted=$(qvm-run $__qvm_run_options $_vm "grep $_mountpoint /proc/mounts")
-    if [[ -z $_mounted ]]; then
-        notify "ERROR: attach_device /dev/$_deviceid not mounted"
+confirm() {
+    local REPLY=""
+
+    if [[ -n "$DRY_RUN" ]] || ((ASSUME_YES)); then
+        return 0
+    fi
+
+    printf 'Restore /home/user from the backup in: %s\n' "${RESTORE_VMS[*]}" >&2
+    printf 'Files that differ are overwritten, even if they are newer than the backup.\n' >&2
+    printf 'Close the applications in these qubes first.\n' >&2
+    read -r -p 'Continue? [y/N] ' REPLY || true
+    if [[ ! "$REPLY" =~ ^[Yy]([Ee][Ss])?$ ]]; then
+        notify "Cancelled; nothing was restored"
         exit 1
-    else
-        notify "attach_device: /dev/$_deviceid"
-        echo "/dev/$_deviceid"
     fi
 }
 
-
-
-function detach_device () {
-    declare _vm=$1
-    declare _device=$2
-    declare _mountpoint=$3
-    declare _xx
-
-    qvm-run $__qvm_run_options $_vm "sync"
-    sleep 2
-    notify "detach_device: continue?"
-    read _xx
-
-    qvm-run $__qvm_run_options -u root $_vm "umount $_mountpoint"
-    sleep 2
-    qvm-device block detach $_vm $_device
-    notify "detach_device: $_vm $_device"
+backup_is_ready() {
+    qvm-run -p -u user "$BACKUP_VM" \
+        "mountpoint -q '${BACKUP_MOUNT}' && test -d '${BACKUP_SRC}'" </dev/null
 }
 
+# Mount the backup as qube_backup does. A mount that is already up is used as
+# it is and left running: it may still be uploading files for qube_backup.
+backup_setup() {
+    local ATTEMPT
 
+    if backup_is_ready; then
+        notify "-- ${BACKUP_VM}: backup already mounted, using that mount"
+        return 0
+    fi
 
-function main () {
-    declare _cmd
-    declare _vm
-    declare _tmpvm
-    declare _xx
+    notify "-- ${BACKUP_VM}: running setup-backup"
+    qvm-run "${QVM_RUN_OPTS[@]}" -u root "$BACKUP_VM" "/home/user/bin/setup-backup" </dev/null || return 1
 
-    notify "Qube Restore starting..."
-
-    for _vm in "$@"; do
-        # _vm=${_tmpvm:0:-2}
-
-        notify "-- $_vm: starting restore"
-        
-        _deviceid=$(attach_device $_vm $_backupdevice $_mountpoint)
-
-        # --delete
-        _cmd=$(tr -s [:space:] ' ' <<EOF
-            rsync
-                --ignore-errors
-                -av
-                --filter="- *[Cc]ache*"
-                --filter="- *[Tt]humbnail*"
-                --filter="- */Trash/*"
-                --filter="- *venv*"
-                --filter="- *.iso"
-                /mnt/backup/bak/qubes/$_vm/
-                /home/user/
+    # Output goes to a file because rclone's background processes would keep
+    # qvm-run's pipe open (see backup_setup in qube_backup).
+    notify "-- ${BACKUP_VM}: mounting ${BACKUP_MOUNT}"
+    if ! qvm-run -p -u user "$BACKUP_VM" "mountpoint -q '${BACKUP_MOUNT}'" </dev/null; then
+        MOUNT_STARTED=1
+    fi
+    qvm-run "${QVM_RUN_OPTS[@]}" -u user "$BACKUP_VM" 'bash -s' <<EOF || return 1
+        OUT=\$(mktemp /tmp/mount-backup.XXXXXX)
+        /home/user/bin/mount-backup </dev/null >"\$OUT" 2>&1
+        RC=\$?
+        cat "\$OUT" >&2
+        rm -f "\$OUT"
+        exit \$RC
 EOF
-            )
-        qvm-run $__qvm_run_options $_vm "$_cmd"
 
-        detach_device $_vm $_backupdevice $_mountpoint
-        notify "-- $_vm: finished backup"
+    for ((ATTEMPT = 0; ATTEMPT < 30; ATTEMPT++)); do
+        if backup_is_ready; then
+            notify "-- ${BACKUP_VM}: backup mount ready"
+            return 0
+        fi
+        sleep 1
     done
 
-    notify "...Qube Backup finished"
-    notify "Stop raid array?"
-    read _xx
-    case $_xx in
-        [Yy]* ) 
-            qvm-run $__qvm_run_options -u root sys-usb mdadm --stop --scan
-            ;;
-        * ) echo "";;
-    esac
-
+    notify "ERROR: ${BACKUP_SRC} did not become ready within 30 seconds"
+    return 1
 }
 
+# Unmount so rclone can exit cleanly.
+backup_shutdown() {
+    qvm-run "${QVM_RUN_OPTS[@]}" -u user "$BACKUP_VM" 'bash -s' <<EOF
+        if mountpoint -q '${BACKUP_MOUNT}'; then
+            fusermount3 -u '${BACKUP_MOUNT}' || exit 1
+        fi
+EOF
+}
 
+# Print the first integer value of "key" in rclone's JSON output, or nothing.
+json_int() {
+    grep -o "\"$2\": *[0-9]*" <<<"$1" | grep -o '[0-9]*$' | head -n 1 || true
+}
+
+# Load <vm>'s backup folder listing into rclone's directory cache, so rsync
+# does not make B2 calls one directory at a time. Never fails the restore: on
+# error it warns, and rsync then lists the folders itself (slower).
+backup_refresh() {
+    local -r VM="${1:?usage: backup_refresh <vm>}"
+    local -r START=$SECONDS
+    local OUTPUT
+    local JOB_ID
+    local POLLS=0
+
+    notify "-- ${VM}: loading directory listing of the backup"
+    OUTPUT=$(qvm-run -p -u user "$BACKUP_VM" \
+        "${RCLONE_RC} vfs/refresh dir='${BACKUP_SUBDIR}/${VM}' recursive=true _async=true" </dev/null 2>&1) || true
+    JOB_ID=$(json_int "$OUTPUT" jobid)
+    if [[ -z "$JOB_ID" ]]; then
+        notify "WARNING: ${VM}: could not start directory cache load: ${OUTPUT}"
+        return 0
+    fi
+
+    while true; do
+        sleep 3
+        OUTPUT=$(qvm-run -p -u user "$BACKUP_VM" "${RCLONE_RC} job/status jobid=${JOB_ID}" </dev/null 2>&1) || true
+
+        if grep -q '"finished": *true' <<<"$OUTPUT"; then
+            if grep -q '"success": *true' <<<"$OUTPUT"; then
+                notify "-- ${VM}: directory listing loaded in $((SECONDS - START))s"
+            else
+                notify "WARNING: ${VM}: directory cache load failed; rsync will list folders itself"
+            fi
+            return 0
+        fi
+
+        if ((SECONDS - START > REFRESH_TIMEOUT)); then
+            notify "WARNING: ${VM}: directory cache load not done after $((REFRESH_TIMEOUT / 60)) minutes; going on"
+            qvm-run -p -u user "$BACKUP_VM" "${RCLONE_RC} job/stop jobid=${JOB_ID}" </dev/null >/dev/null 2>&1 || true
+            return 0
+        fi
+
+        POLLS=$((POLLS + 1))
+        if ((POLLS % 10 == 0)); then
+            notify "...still loading directory listing ($((SECONDS - START))s)"
+        fi
+    done
+}
+
+# Make a temporary ssh key in <vm>, allow it in the backup qube, and open a
+# tunnel from <vm>:TUNNEL_PORT to the backup qube's ssh port.
+access_start() {
+    local -r VM="${1:?usage: access_start <vm>}"
+    local PUBKEY
+
+    ACCESS_VM="$VM"
+    PUBKEY=$(qvm-run -p -u user "$VM" 'bash -s' <<EOF
+        mkdir -m 700 '${VM_TMP}' &&
+        ssh-keygen -q -t ed25519 -N '' -C '' -f '${VM_TMP}/key' </dev/null >&2 &&
+        cut -d' ' -f1,2 '${VM_TMP}/key.pub'
+EOF
+    ) || return 1
+
+    # This text comes from the qube and goes into a shell command below.
+    if [[ ! "$PUBKEY" =~ ^ssh-ed25519\ [A-Za-z0-9+/=]+$ ]]; then
+        notify "ERROR: ${VM}: did not get a valid ssh public key"
+        return 1
+    fi
+
+    # The leading newline protects a last line that has no newline of its own.
+    qvm-run "${QVM_RUN_OPTS[@]}" -u user "$BACKUP_VM" 'bash -s' <<EOF || return 1
+        umask 077
+        mkdir -p ~/.ssh &&
+        printf '\n%s\n' 'restrict ${PUBKEY} ${RUN_ID}' >> ~/.ssh/authorized_keys
+EOF
+
+    qvm-run "${QVM_RUN_OPTS[@]}" -u user "$VM" 'bash -s' <<EOF || return 1
+        setsid nohup qvm-connect-tcp ${TUNNEL_PORT}:${BACKUP_VM}:22 </dev/null >/dev/null 2>&1 &
+        echo \$! > '${VM_TMP}/tunnel.pid'
+        for I in \$(seq 1 40); do
+            if ssh ${SSH_OPTS} -o ConnectTimeout=2 user@localhost true </dev/null 2>/dev/null; then
+                exit 0
+            fi
+            sleep 0.5
+        done
+        echo "ssh to ${BACKUP_VM} through port ${TUNNEL_PORT} did not work within 20 seconds" >&2
+        exit 1
+EOF
+    notify "-- ${VM}: ssh tunnel to ${BACKUP_VM} ready"
+}
+
+# Undo access_start. Safe to call when it only got part of the way.
+access_stop() {
+    local -r VM="$ACCESS_VM"
+
+    [[ -n "$VM" ]] || return 0
+    ACCESS_VM=""
+
+    qvm-run "${QVM_RUN_OPTS[@]}" -u user "$BACKUP_VM" 'bash -s' <<EOF \
+        || notify "WARNING: could not remove the key marked ${RUN_ID} from ${BACKUP_VM}:~/.ssh/authorized_keys"
+        F=~/.ssh/authorized_keys
+        [ -f "\$F" ] || exit 0
+        # Removes the key line and the blank line added before it.
+        sed -i --follow-symlinks -e '/^\$/{N;/ ${RUN_ID}\$/d;P;D}' -e '/ ${RUN_ID}\$/d' "\$F"
+        ! grep -q ' ${RUN_ID}\$' "\$F"
+EOF
+
+    qvm-run "${QVM_RUN_OPTS[@]}" -u user "$VM" 'bash -s' <<EOF \
+        || notify "WARNING: ${VM}: could not remove ${VM_TMP}"
+        if [ -f '${VM_TMP}/tunnel.pid' ]; then
+            kill -- "-\$(cat '${VM_TMP}/tunnel.pid')" 2>/dev/null
+        fi
+        rm -rf -- '${VM_TMP}'
+EOF
+}
+
+vm_stop_if_started() {
+    local -r VM="$STARTED_VM"
+
+    [[ -n "$VM" ]] || return 0
+    STARTED_VM=""
+    notify "-- ${VM}: shutting down (it was not running before)"
+    qvm-shutdown --wait "$VM" || notify "WARNING: ${VM}: shutdown failed"
+}
+
+# Runs on every exit, including Ctrl-C and closing the terminal.
+cleanup() {
+    local -r RC=$?
+
+    trap - EXIT
+    trap '' INT TERM HUP PIPE
+    set +e
+    access_stop
+    vm_stop_if_started
+    if ((MOUNT_STARTED)); then
+        if backup_shutdown; then
+            notify "-- ${BACKUP_VM}: backup mount stopped"
+        else
+            notify "WARNING: ${BACKUP_VM}: could not unmount ${BACKUP_MOUNT}"
+        fi
+    fi
+    exit "$RC"
+}
+
+# Print the Python script that applies a permissions list inside the qube.
+# The list is read in full first, so a damaged one changes nothing. Entries go
+# in reverse, so a folder is only closed after what is in it has been done.
+apply_perms_script() {
+    cat <<'EOF'
+import gzip, os, stat, sys
+
+with gzip.open(sys.argv[1]) as f:
+    entries = [e.split(b" ", 2) for e in f.read().split(b"\0") if e]
+is_type = {b"f": stat.S_ISREG, b"d": stat.S_ISDIR}
+home = os.fsencode(sys.argv[2])
+changed = failed = 0
+for kind, mode, name in reversed(entries):
+    path = os.path.join(home, name)
+    try:
+        now = os.lstat(path).st_mode
+        if is_type[kind](now) and stat.S_IMODE(now) != int(mode, 8):
+            os.chmod(path, int(mode, 8))
+            changed += 1
+    except (FileNotFoundError, NotADirectoryError):
+        pass
+    except OSError as e:
+        failed += 1
+        print("chmod failed:", e, file=sys.stderr)
+print("File permissions: %d changed, %d failed" % (changed, failed))
+sys.exit(1 if failed else 0)
+EOF
+}
+
+# Print the script that runs inside <vm>. It is piped to "bash -s".
+#
+# B2 does not store file permissions, so rsync runs without --perms and the
+# modes come from the list saved by qube_backup. Without a list, existing files
+# keep their mode and new ones get the default. ~/.ssh and ~/.gnupg are made
+# private first either way, because ssh refuses keys that others can read.
+# All this also runs after a partly failed rsync.
+restore_script() {
+    local -r VM="${1:?usage: restore_script <vm>}"
+
+    cat <<EOF
+        cat > '${VM_TMP}/apply_perms.py' <<'PYTHON'
+$(apply_perms_script)
+PYTHON
+        rsync \
+            -rlt \
+            --omit-dir-times \
+            --omit-link-times \
+            ${DRY_RUN} \
+            --info=name1,stats2 \
+            --whole-file \
+            --modify-window=1 \
+            --rsh="ssh ${SSH_OPTS}" \
+            user@localhost:${BACKUP_SRC}/${VM}/ \
+            /home/user/ \
+            </dev/null
+        RC=\$?
+        if [ -z '${DRY_RUN}' ]; then
+            for DIR in /home/user/.ssh /home/user/.gnupg; do
+                if [ -d "\$DIR" ]; then
+                    chmod -R go-rwx "\$DIR" || [ \$RC -ne 0 ] || RC=1
+                fi
+            done
+
+            PERMS='${BACKUP_SRC}/_qube-config/${VM}/${PERMS_FILE}'
+            ssh ${SSH_OPTS} user@localhost "test -f '\$PERMS'" </dev/null
+            case \$? in
+                0)
+                    { ssh ${SSH_OPTS} user@localhost "cat '\$PERMS'" </dev/null > '${VM_TMP}/perms.gz' &&
+                        python3 -I '${VM_TMP}/apply_perms.py' '${VM_TMP}/perms.gz' /home/user
+                    } || { echo "file permissions were not fully restored" >&2; [ \$RC -ne 0 ] || RC=1; }
+                    ;;
+                1) echo "warning: this backup has no saved file permissions; check that scripts are executable" >&2 ;;
+                *)
+                    echo "could not read the saved file permissions" >&2
+                    [ \$RC -ne 0 ] || RC=1
+                    ;;
+            esac
+        fi
+        exit \$RC
+EOF
+}
+
+# Restore one qube. Returns non-zero if any step failed; never exits the script.
+restore_vm() {
+    local -r VM="${1:?usage: restore_vm <vm>}"
+    local RC=0
+
+    if ! qvm-check --quiet "$VM" 2>/dev/null; then
+        notify "ERROR: ${VM}: qube does not exist; create it first"
+        return 1
+    fi
+
+    if ! qvm-run -p -u user "$BACKUP_VM" "test -d '${BACKUP_SRC}/${VM}'" </dev/null; then
+        notify "ERROR: ${VM}: no backup found in ${BACKUP_SRC}/${VM}"
+        return 1
+    fi
+
+    if ! qvm-check --quiet --running "$VM" 2>/dev/null; then
+        notify "-- ${VM}: not running, starting it"
+        STARTED_VM="$VM"
+        if ! qvm-start "$VM"; then
+            STARTED_VM=""
+            notify "ERROR: ${VM}: could not start"
+            return 1
+        fi
+    fi
+
+    backup_refresh "$VM"
+
+    if access_start "$VM"; then
+        notify "-- ${VM}: running rsync from ${BACKUP_VM}${DRY_RUN:+ (dry run)}"
+        restore_script "$VM" | qvm-run "${QVM_RUN_OPTS[@]}" -u user "$VM" 'bash -s' || RC=$?
+        if ((RC != 0)); then
+            notify "ERROR: ${VM}: restore failed or is incomplete (exit code ${RC})"
+        fi
+    else
+        notify "ERROR: ${VM}: could not set up ssh access to ${BACKUP_VM}"
+        RC=1
+    fi
+
+    access_stop
+    vm_stop_if_started
+    return "$RC"
+}
+
+main() {
+    local -r RUN_START=$SECONDS
+    local VM
+    local VM_START
+    local -a RESULTS=()
+    local -a FAILED=()
+
+    parse_args "$@"
+    confirm
+
+    # tee ignores these signals so that cleanup can still write its messages.
+    exec > >(trap '' INT TERM HUP; exec tee -a "$LOG_FILE") 2>&1
+    trap cleanup EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    trap 'exit 129' HUP
+
+    notify "Qube Restore starting: ${RESTORE_VMS[*]}${DRY_RUN:+ (dry run)}, log: ${LOG_FILE}"
+    if ! backup_setup; then
+        notify "ERROR: the backup in ${BACKUP_VM} is not available"
+        exit 1
+    fi
+
+    for VM in "${RESTORE_VMS[@]}"; do
+        notify "-- ${VM}: starting restore"
+        VM_START=$SECONDS
+        if restore_vm "$VM"; then
+            RESULTS+=("${VM}: ok ($((SECONDS - VM_START))s)")
+        else
+            RESULTS+=("${VM}: FAILED ($((SECONDS - VM_START))s)")
+            FAILED+=("$VM")
+        fi
+    done
+
+    notify "==== Summary ($((SECONDS - RUN_START))s total, log: ${LOG_FILE})"
+    printf '    %s\n' "${RESULTS[@]}" >&2
+
+    if [[ ${#FAILED[@]} -gt 0 ]]; then
+        notify "...Qube Restore finished with errors: ${FAILED[*]}"
+        exit 1
+    fi
+
+    notify "...Qube Restore finished"
+}
 
 main "$@"
-
-
