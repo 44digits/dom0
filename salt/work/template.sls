@@ -49,6 +49,12 @@ claude-desktop:
 # updates proxy, check its sha256 and install it. It does not update with the
 # template; to upgrade, change workflowy_version and workflowy_sha256 in
 # work/settings.jinja and apply again.
+#
+# The package's install script ends by loading an AppArmor profile, which
+# fails in the template ("Profile already exists") and leaves the package half
+# configured. The profile only grants user namespaces, which Debian does not
+# restrict, so a stand-in apparmor_status, used for this install only, makes
+# the script skip that part.
 work-workflowy:
   cmd.run:
     - shell: /bin/bash
@@ -59,7 +65,11 @@ work-workflowy:
         curl -fsSL --proxy {{ work.updates_proxy }} -o "$tmp/workflowy.deb" \
             'https://github.com/workflowy/desktop/releases/download/v{{ work.workflowy_version }}/WorkFlowy-amd64.deb'
         echo "{{ work.workflowy_sha256 }}  $tmp/workflowy.deb" | sha256sum -c --quiet -
-        DEBIAN_FRONTEND=noninteractive apt-get install -y "$tmp/workflowy.deb"
+        mkdir "$tmp/bin"
+        printf '#!/bin/sh\nexit 1\n' > "$tmp/bin/apparmor_status"
+        chmod 755 "$tmp/bin/apparmor_status"
+        DEBIAN_FRONTEND=noninteractive apt-get install -y \
+            -o DPkg::Path="$tmp/bin:/usr/sbin:/usr/bin:/sbin:/bin" "$tmp/workflowy.deb"
     - unless: test "$(dpkg-query -W -f '${db:Status-Abbrev}${Version}' workflowy)" = 'ii {{ work.workflowy_version }}'
     - require:
       - pkg: work-packages
