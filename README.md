@@ -10,7 +10,7 @@ dom0 at `~/dom0`.
 
 | Folder | Runs in | What it holds |
 | --- | --- | --- |
-| `bootstrap/` | dom0 | `sync-from-dev`, `sync-to-dev` (copy the repo between dev and dom0), `install`, `dom0-setup` (lets qubes connect to the backup and printer qubes) |
+| `bootstrap/` | dom0 | `sync-from-dev`, `sync-to-dev` (copy the repo between dev and dom0), `install`, `dom0-setup` (lets qubes connect to the backup and printer qubes, sets the copy and paste keys) |
 | `dom0/bin/` | dom0 | `qube_*` utilities |
 | `dom0/lib/` | dom0 | Functions sourced by the scripts in `dom0/bin`: `qubes_functions`, and `backup_access` (temporary ssh keys for `qube_backup` and `qube_restore`) |
 | `dom0/etc/` | dom0 | Qubes policy and GUI config files |

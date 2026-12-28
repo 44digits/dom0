@@ -5,12 +5,14 @@
 # Lets qubes connect to these qubes:
 #   backup    as qube_backup and qube_restore need
 #   printer   as printerConnect and qube_launcher's printer-connect need
+# Sets the keys for copy and paste between qubes to Win+C and Win+V. A qube picks
+# them up the next time it starts.
 # Safe to run again: a rule is only added if it is missing.
 #
 # Usage: dom0-setup
 # Requires: dom0, sudo
 #
-# Date: 2026.12.27
+# Date: 2026.12.28
 #
 set -euo pipefail
 
@@ -31,3 +33,9 @@ command -v qvm-run >/dev/null || { echo "Error: this script must run in dom0" >&
 echo "== Networking policy =="
 allow_connections_to backup
 allow_connections_to printer
+
+echo "== Keyboard =="
+# Mod4 is the Windows key
+qvm-features dom0 gui-default-secure-copy-sequence "Mod4-c"
+qvm-features dom0 gui-default-secure-paste-sequence "Mod4-v"
+echo "Copy and paste between qubes: Mod4-c and Mod4-v"
