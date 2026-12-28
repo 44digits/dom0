@@ -236,7 +236,9 @@ sudo qubes-vm-update --targets=debian-13-xfce-ansible
 
 ### work
 
-Template `debian-13-xfce-work`, AppVM `work`.
+Template `debian-13-xfce-work`, AppVM `work`. The AppVM gets the git prompt and
+the VM utilities `appendPDF`, `doublePDF`, `img2pdf` and `printerConnect` in
+`/usr/local/bin`; the list is `utils` in `salt/work/settings.jinja`.
 
 **Create**
 
