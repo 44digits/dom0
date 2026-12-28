@@ -2,8 +2,10 @@
 #
 # dom0-setup — run in dom0, after sync-from-dev.
 #
-# Lets qubes connect to the backup qube, as qube_backup and qube_restore need.
-# Safe to run again: the rule is only added if it is missing.
+# Lets qubes connect to these qubes:
+#   backup    as qube_backup and qube_restore need
+#   printer   as printerConnect and qube_launcher's printer-connect need
+# Safe to run again: a rule is only added if it is missing.
 #
 # Usage: dom0-setup
 # Requires: dom0, sudo
@@ -14,12 +16,18 @@ set -euo pipefail
 
 declare -r POLICY="/etc/qubes/policy.d/30-user-networking.policy"
 
+allow_connections_to() {
+    local -r QUBE="$1"
+    if sudo grep -qE "^qubes\.ConnectTCP\s+\*\s+@anyvm\s+${QUBE}\s+allow\s+target=${QUBE}\s*$" "${POLICY}" 2>/dev/null; then
+        echo "${POLICY} already allows connections to ${QUBE}"
+    else
+        echo "qubes.ConnectTCP  *  @anyvm  ${QUBE}  allow  target=${QUBE}" | sudo tee -a "${POLICY}"
+        echo "Added to ${POLICY}"
+    fi
+}
+
 command -v qvm-run >/dev/null || { echo "Error: this script must run in dom0" >&2; exit 1; }
 
 echo "== Networking policy =="
-if sudo grep -qE '^qubes\.ConnectTCP\s+\*\s+@anyvm\s+backup\s+allow\s+target=backup\s*$' "${POLICY}" 2>/dev/null; then
-    echo "${POLICY} already allows connections to backup"
-else
-    echo 'qubes.ConnectTCP  *  @anyvm  backup  allow  target=backup' | sudo tee -a "${POLICY}"
-    echo "Added to ${POLICY}"
-fi
+allow_connections_to backup
+allow_connections_to printer
