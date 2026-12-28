@@ -7,11 +7,13 @@
 #   printer   631 (CUPS), as printerConnect and qube_launcher's printer-connect need
 # Sets the keys for copy and paste between qubes to Win+C and Win+V. A qube picks
 # them up the next time it starts.
-# Attaches the ethernet card to sys-net with no-strict-reset. This restarts sys-net,
-# so shut down the qubes that use it (such as sys-firewall) first.
+# Attaches the ethernet card to sys-net and two USB controllers to sys-usb, with
+# no-strict-reset, and detaches the USB controller that dom0 keeps from sys-usb.
+# A qube that needs a change is restarted:
+#   sys-net   shut down the qubes that use it (such as sys-firewall) first
+#   sys-usb   its USB devices, keyboard and mouse included, stop until it is back
 # Safe to run again: a rule is only added if it is missing, older rules that allowed
-# every port are removed, and sys-net is left
-# alone if the card is already set up.
+# every port are removed, and a qube whose devices are already right is left alone.
 #
 # Usage: dom0-setup
 # Requires: dom0, sudo
@@ -21,8 +23,11 @@
 set -euo pipefail
 
 declare -r POLICY="/etc/qubes/policy.d/30-user-networking.policy"
-# Intel I219-V; "qvm-pci list" in dom0 shows the address
-declare -r ETHERNET_PCI="dom0:00_1f.6"
+# PCI devices; "qvm-pci list" in dom0 shows the addresses
+declare -r ETHERNET_PCI="dom0:00_1f.6"    # Intel I219-V
+declare -r USB_INTEL_PCI="dom0:00_14.0"   # Intel Tiger Lake-H USB 3.2
+declare -r USB_FRESCO_PCI="dom0:03_00.0"  # Fresco Logic FL1100 USB 3.0
+declare -r USB_DOM0_PCI="dom0:01_00.0"    # Renesas uPD720201 USB 3.0, kept by dom0
 
 allow_connections_to() {
     local -r QUBE="$1"
@@ -41,30 +46,67 @@ allow_connections_to() {
     fi
 }
 
-attach_ethernet() {
-    local ATTACHED
-    local FAILED=""
-    ATTACHED="$(qvm-pci list sys-net | grep -F "${ETHERNET_PCI}" || true)"
-    declare -r ATTACHED
-    if [[ "${ATTACHED}" == *"no-strict-reset=True"* ]]; then
-        echo "${ETHERNET_PCI} is already attached to sys-net"
-        return
-    fi
-    echo "Updating ethernet on sys-net..."
-    if ! qvm-shutdown --wait sys-net; then
-        echo "Error: could not shut down sys-net; shut down the qubes that use it, then run this again" >&2
+# Print the "qvm-pci list" line of a device if it is attached to the qube
+attached_line() {
+    local -r QUBE="$1"
+    local -r PCI="$2"
+    grep -F "${PCI} " <<<"${PCI_LIST}" | grep -E "\s${QUBE}(\s|,|$)" || true
+}
+
+# Attach devices to a qube, and detach others from it, restarting it only if needed
+# Usage: setup_pci QUBE "PCI to attach..." "PCI to detach..."
+setup_pci() {
+    local -r QUBE="$1"
+    local -a WANTED UNWANTED
+    local -a ATTACH=() DETACH=() FAILED=()
+    local PCI LINE
+    read -ra WANTED <<<"$2"
+    read -ra UNWANTED <<<"$3"
+    declare -r WANTED UNWANTED
+
+    for PCI in "${WANTED[@]}" "${UNWANTED[@]}"; do
+        if ! grep -qF "${PCI} " <<<"${PCI_LIST}"; then
+            echo "Error: there is no PCI device ${PCI}; ${QUBE} was not changed" >&2
+            return 1
+        fi
+    done
+    for PCI in "${WANTED[@]}"; do
+        LINE="$(attached_line "${QUBE}" "${PCI}")"
+        if [[ "${LINE}" == *"no-strict-reset=True"* ]]; then
+            echo "${PCI} is already attached to ${QUBE}"
+            continue
+        fi
+        # Attached without the option: detach it, then attach it again
+        if [[ -n "${LINE}" ]]; then DETACH+=("${PCI}"); fi
+        ATTACH+=("${PCI}")
+    done
+    for PCI in "${UNWANTED[@]}"; do
+        if [[ -n "$(attached_line "${QUBE}" "${PCI}")" ]]; then
+            DETACH+=("${PCI}")
+        else
+            echo "${PCI} is not attached to ${QUBE}, as wanted"
+        fi
+    done
+    if (( ${#ATTACH[@]} + ${#DETACH[@]} == 0 )); then return 0; fi
+
+    echo "Updating the PCI devices of ${QUBE}..."
+    if ! qvm-shutdown --wait "${QUBE}"; then
+        echo "Error: could not shut down ${QUBE}; shut down the qubes that use it, then run this again" >&2
         return 1
     fi
-    if [[ -n "${ATTACHED}" ]]; then
-        sudo qvm-pci detach sys-net "${ETHERNET_PCI}" || FAILED="detach"
-    fi
-    if [[ -z "${FAILED}" ]]; then
-        sudo qvm-pci attach --persistent --option no-strict-reset=True sys-net "${ETHERNET_PCI}" || FAILED="attach"
-    fi
-    # Start sys-net even after a failure, so it is not left off
-    qvm-start sys-net
-    if [[ -n "${FAILED}" ]]; then
-        echo "Error: could not ${FAILED} ${ETHERNET_PCI}; sys-net was started again, but check its ethernet" >&2
+    for PCI in "${DETACH[@]}"; do
+        echo "Detaching ${PCI} from ${QUBE}"
+        sudo qvm-pci detach "${QUBE}" "${PCI}" || FAILED+=("detach ${PCI}")
+    done
+    for PCI in "${ATTACH[@]}"; do
+        echo "Attaching ${PCI} to ${QUBE}"
+        sudo qvm-pci attach --persistent --option no-strict-reset=True "${QUBE}" "${PCI}" \
+            || FAILED+=("attach ${PCI}")
+    done
+    # Start the qube even after a failure, so it is not left off
+    qvm-start "${QUBE}" || FAILED+=("start ${QUBE}")
+    if (( ${#FAILED[@]} > 0 )); then
+        printf "Error: could not %s\n" "${FAILED[@]}" >&2
         return 1
     fi
 }
@@ -81,6 +123,11 @@ qvm-features dom0 gui-default-secure-copy-sequence "Mod4-c"
 qvm-features dom0 gui-default-secure-paste-sequence "Mod4-v"
 echo "Copy and paste between qubes: Mod4-c and Mod4-v"
 
-# Last, because it stops the script if it fails
-echo "== Ethernet =="
-attach_ethernet
+echo "== PCI devices =="
+declare PCI_LIST
+PCI_LIST="$(qvm-pci list)"
+declare -r PCI_LIST
+declare STATUS=0
+setup_pci sys-usb "${USB_INTEL_PCI} ${USB_FRESCO_PCI}" "${USB_DOM0_PCI}" || STATUS=1
+setup_pci sys-net "${ETHERNET_PCI}" "" || STATUS=1
+exit "${STATUS}"
