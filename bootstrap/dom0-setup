@@ -7,7 +7,10 @@
 #   printer   as printerConnect and qube_launcher's printer-connect need
 # Sets the keys for copy and paste between qubes to Win+C and Win+V. A qube picks
 # them up the next time it starts.
-# Safe to run again: a rule is only added if it is missing.
+# Attaches the ethernet card to sys-net with no-strict-reset. This restarts sys-net,
+# so shut down the qubes that use it (such as sys-firewall) first.
+# Safe to run again: a rule is only added if it is missing, and sys-net is left
+# alone if the card is already set up.
 #
 # Usage: dom0-setup
 # Requires: dom0, sudo
@@ -17,6 +20,8 @@
 set -euo pipefail
 
 declare -r POLICY="/etc/qubes/policy.d/30-user-networking.policy"
+# Intel I219-V; "qvm-pci list" in dom0 shows the address
+declare -r ETHERNET_PCI="dom0:00_1f.6"
 
 allow_connections_to() {
     local -r QUBE="$1"
@@ -26,6 +31,22 @@ allow_connections_to() {
         echo "qubes.ConnectTCP  *  @anyvm  ${QUBE}  allow  target=${QUBE}" | sudo tee -a "${POLICY}"
         echo "Added to ${POLICY}"
     fi
+}
+
+attach_ethernet() {
+    if qvm-pci list sys-net | grep -F "${ETHERNET_PCI}" | grep -F "no-strict-reset=True" >/dev/null; then
+        echo "${ETHERNET_PCI} is already attached to sys-net"
+        return
+    fi
+    echo "Updating ethernet on sys-net..."
+    if ! qvm-shutdown --wait sys-net; then
+        echo "Error: could not shut down sys-net; shut down the qubes that use it, then run this again" >&2
+        return 1
+    fi
+    # Fails if the card is not attached yet, which is fine
+    sudo qvm-pci detach sys-net "${ETHERNET_PCI}" || true
+    sudo qvm-pci attach --persistent --option no-strict-reset=True sys-net "${ETHERNET_PCI}"
+    qvm-start sys-net
 }
 
 command -v qvm-run >/dev/null || { echo "Error: this script must run in dom0" >&2; exit 1; }
@@ -39,3 +60,7 @@ echo "== Keyboard =="
 qvm-features dom0 gui-default-secure-copy-sequence "Mod4-c"
 qvm-features dom0 gui-default-secure-paste-sequence "Mod4-v"
 echo "Copy and paste between qubes: Mod4-c and Mod4-v"
+
+# Last, because it stops the script if sys-net is in use
+echo "== Ethernet =="
+attach_ethernet

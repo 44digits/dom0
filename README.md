@@ -10,7 +10,7 @@ dom0 at `~/dom0`.
 
 | Folder | Runs in | What it holds |
 | --- | --- | --- |
-| `bootstrap/` | dom0 | `sync-from-dev`, `sync-to-dev` (copy the repo between dev and dom0), `install`, `dom0-setup` (lets qubes connect to the backup and printer qubes, sets the copy and paste keys) |
+| `bootstrap/` | dom0 | `sync-from-dev`, `sync-to-dev` (copy the repo between dev and dom0), `install`, `dom0-setup` (lets qubes connect to the backup and printer qubes, sets the copy and paste keys, attaches the ethernet card to sys-net) |
 | `dom0/bin/` | dom0 | `qube_*` utilities |
 | `dom0/lib/` | dom0 | Functions sourced by the scripts in `dom0/bin`: `qubes_functions`, and `backup_access` (temporary ssh keys for `qube_backup` and `qube_restore`) |
 | `dom0/etc/` | dom0 | Qubes policy and GUI config files |
@@ -66,7 +66,9 @@ bash ~/sync-from-dev --all && rm ~/sync-from-dev
 
 Then let qubes connect to the `backup` and `printer` qubes, which `qube_backup`,
 `qube_restore` and `printerConnect` need. It adds the rules to
-`/etc/qubes/policy.d/30-user-networking.policy`:
+`/etc/qubes/policy.d/30-user-networking.policy`. It also sets the copy and paste
+keys and attaches the ethernet card to `sys-net`, which restarts `sys-net`: shut
+down the qubes that use it first.
 
 ```bash
 ~/dom0/bootstrap/dom0-setup
@@ -74,7 +76,8 @@ Then let qubes connect to the `backup` and `printer` qubes, which `qube_backup`,
 
 After that, `~/dom0/bootstrap/sync-from-dev` picks up the day's changes, and
 `install` refreshes `/srv/user_salt`. Run `dom0-setup` again only when it has
-changed; it adds only the rules that are missing.
+changed; it adds only the rules that are missing, and leaves `sys-net` alone if
+the card is already set up.
 
 The formulas clone the base templates `debian-13-xfce` and `fedora-43-xfce`,
 so both must be installed first.
