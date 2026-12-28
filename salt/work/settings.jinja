@@ -44,6 +44,7 @@
         'libreoffice-gtk3',
         'nautilus',
         'nemo',
+        'nodejs',
         'otpclient',
         'pdfarranger',
         'pdftk-java',
@@ -71,7 +72,8 @@
 {#
   packages: the [plus] list in dom0/bin/qube_admin, with two virtual names
   replaced by the Debian 13 packages that provide them: exiftool is
-  libimage-exiftool-perl, pdftk is pdftk-java. bc is added for img2pdf.
+  libimage-exiftool-perl, pdftk is pdftk-java. bc is added for img2pdf,
+  and nodejs for Claude Desktop to run Workflowy MCP's server.
   menu: .desktop files added to the qube's app menu, next to the ones already
   there (list them with: qvm-appmenus --get-available debian-13-xfce-work).
   utils: scripts from salt/utils/files/bin to install in the AppVM.
