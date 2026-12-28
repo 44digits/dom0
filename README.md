@@ -328,9 +328,9 @@ sudo qubes-vm-update --targets=debian-13-xfce-ansible
 ### trusted
 
 Template `debian-13-xfce-trusted`, AppVMs `email`, `fin` and `gpg`. The packages
-are the `[min]` list from `qube_admin`, plus gvim and what `img2pdf` needs. All
-three qubes get the shared `userconfig` setup, nemo in the app menu, and these
-utilities in `/usr/local/bin`:
+are the `[min]` list from `qube_admin` without nautilus, plus gvim and what
+`img2pdf` needs. All three qubes get the shared `userconfig` setup, nemo in the
+app menu, and these utilities in `/usr/local/bin`:
 
 | Qube | Network | Utilities |
 | --- | --- | --- |
