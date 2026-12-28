@@ -59,10 +59,9 @@
     ],
 } %}
 {#
-  packages: based on the [plus] list in dom0/bin/qube_admin, without the ones
-  work does not need (gnucash, vlc, ...). Taking a package out of this list does
-  not uninstall it from an existing template. Two virtual names are replaced by
-  the Debian 13 packages that provide them: exiftool is
+  packages: taking a package out of this list does not uninstall it from an
+  existing template. Two virtual names are replaced by the Debian 13 packages
+  that provide them: exiftool is
   libimage-exiftool-perl, pdftk is pdftk-java. bc is added for img2pdf,
   and nodejs for Claude Desktop to run Workflowy MCP's server.
   menu: .desktop files added to the qube's app menu, next to the ones already
@@ -73,8 +72,7 @@
   (WorkFlowy-amd64.deb, the file https://workflowy.com/download/ links to).
   workflowy_mcp_version and workflowy_mcp_sha256: the same, for the _amd64
   AppImage in https://github.com/rodolfo-terriquez/workflowy-local-mcp/releases
-  netvm: qube_admin keeps work offline; here it has network access. Set '' for
-  no network.
+  netvm: gives work network access. Set '' for no network.
   memory and maxmem are in MB. private_size is in bytes (40 GiB); it only
   ever grows.
 #}

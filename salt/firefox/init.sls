@@ -20,9 +20,9 @@
 # password can be changed but not removed. Settings already changed in an
 # existing profile win over these defaults.
 #
-# syspref.js holds the plain preferences; it replaces the one qube_admin
-# installed. policies.json holds what a preference cannot do. For banking,
-# see firefox.clean.
+# syspref.js holds the plain preferences, and replaces any earlier copy.
+# policies.json holds what a preference cannot do. For banking, see
+# firefox.clean.
 
 {{ package }}:
   pkg.installed
@@ -48,7 +48,7 @@
     - mode: '0644'
     - makedirs: True
 
-# The start page qube_admin installed; the home page is blank now.
+# Remove the start page that older templates have; the home page is blank now.
 {{ bookmarks }}:
   file.absent
 {%- if grains['os_family'] == 'Debian' %}

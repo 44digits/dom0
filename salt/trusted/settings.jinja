@@ -62,11 +62,10 @@
     ],
 } %}
 {#
-  packages: the [min] list in dom0/bin/qube_admin without nautilus (nemo is the
-  file manager), and with two virtual names replaced by the Debian 13 packages
-  that provide them: exiftool is libimage-exiftool-perl, pdftk is pdftk-java.
-  bc and imagemagick are added for img2pdf, and vim-gtk3 for the vim config.
-  appvms: labels, memory, vCPUs and network are those in qube_admin.
+  packages: nemo is the file manager, so nautilus is left out. Two virtual names
+  are replaced by the Debian 13 packages that provide them: exiftool is
+  libimage-exiftool-perl, pdftk is pdftk-java. bc and imagemagick are there for
+  img2pdf, and vim-gtk3 for the vim config.
   netvm: '' means no network.
   memory and maxmem are in MB. private_size is in bytes (15 GiB) and only ever
   grows; 0 leaves the volume at its current or default size.
