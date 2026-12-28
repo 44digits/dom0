@@ -33,7 +33,7 @@ work from PATH or through a symlink.
 | `work` | dom0, debian-13-xfce-work, work (`work.top`) | Creates the work template (the `[plus]` package list from `qube_admin`: office, graphics, LaTeX, media tools; nemo actions; Claude Desktop from Anthropic's apt repo; a pinned WorkFlowy `.deb`) and the work qube on it: green, 6 vCPUs, 6000 MB max memory, 40 GB private storage, network through sys-firewall |
 | `dotfiles.vim` | AppVMs with vim or gvim (via `gis`) | Shared state, not a qube: installs `~/.vimrc` and `~/.gvimrc` |
 | `dotfiles.tmux` | AppVMs with tmux (not included anywhere yet) | Shared state, not a qube: installs `~/.tmux.conf`. `_screenrc` is kept in `salt/dotfiles/files/` but no state uses it yet |
-| `nemo` | Templates with nemo installed (via `gis`, `work`) | Adds the "Copy to VM" and "Move to VM" actions to nemo's right-click menu; not a qube of its own |
+| `nemo` | Templates with nemo installed (via `gis`, `work`) | Adds the "Copy to VM" and "Move to VM" actions to nemo's right-click menu, makes list view the default and opens nemo with Ctrl+Alt+F; not a qube of its own |
 | `printer`, `vpn` | — | `files/` only; `init.sls` still to write |
 
 ## Secrets
