@@ -1,0 +1,25 @@
+#!/bin/bash
+#
+# dom0-setup — run in dom0, after sync-from-dev.
+#
+# Lets qubes connect to the backup qube, as qube_backup and qube_restore need.
+# Safe to run again: the rule is only added if it is missing.
+#
+# Usage: dom0-setup
+# Requires: dom0, sudo
+#
+# Date: 2026.12.27
+#
+set -euo pipefail
+
+declare -r POLICY="/etc/qubes/policy.d/30-user-networking.policy"
+
+command -v qvm-run >/dev/null || { echo "Error: this script must run in dom0" >&2; exit 1; }
+
+echo "== Networking policy =="
+if sudo grep -qE '^qubes\.ConnectTCP\s+\*\s+@anyvm\s+backup\s+allow\s+target=backup\s*$' "${POLICY}" 2>/dev/null; then
+    echo "${POLICY} already allows connections to backup"
+else
+    echo 'qubes.ConnectTCP  *  @anyvm  backup  allow  target=backup' | sudo tee -a "${POLICY}"
+    echo "Added to ${POLICY}"
+fi
