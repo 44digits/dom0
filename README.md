@@ -26,13 +26,14 @@ work from PATH or through a symlink.
 
 | Formula | Target | Status |
 | --- | --- | --- |
-| `backup` | dom0, fedora-43-xfce-backup, backup (`backup.top`) | Creates the backup qube: template with rclone, fuse3, sshd and nemo; installs the scripts in `salt/backup/files/bin` (`mount-backup` and others) into `~/bin` and creates the mount folders in `~/mount` |
+| `backup` | dom0, fedora-43-xfce-backup, backup (`backup.top`) | Creates the backup qube: template with rclone, fuse3, sshd, nemo and git; installs the scripts in `salt/backup/files/bin` (`mount-backup` and others) into `~/bin` and creates the mount folders in `~/mount` |
 | `utils` | AppVMs (no top file yet) | Installs VM utilities into `/usr/local` |
 | `localhub` | dom0, debian-13-xfce-ansible, ansible-ctl (`localhub.top`) | Creates the ansible-ctl qube for the localhub Ansible project: template packages, firewall, SSH key, Vault password, `~/bin/firstRun` setup script |
 | `gis` | dom0, debian-13-xfce-gis, gis-desktop, gis-server (`gis.top`) | Creates the GIS template (QGIS, GDAL, Docker, PostgreSQL/PostGIS, Python 3, uv, gvim, nemo) and two qubes: gis-server runs PostgreSQL with a `gis` PostGIS database, gis-desktop reaches it at `localhost:5432` over qrexec; both get the vim dotfiles. Replaces `dom0/bin/qube_make_gis` |
 | `work` | dom0, debian-13-xfce-work, work (`work.top`) | Creates the work template (the `[plus]` package list from `qube_admin`: office, graphics, LaTeX, media tools; nemo actions; Claude Desktop from Anthropic's apt repo; a pinned WorkFlowy `.deb` and Workflowy MCP AppImage) and the work qube on it: green, 6 vCPUs, 6000 MB max memory, 40 GB private storage, network through sys-firewall |
 | `dotfiles.vim` | AppVMs with vim or gvim (via `gis`) | Shared state, not a qube: installs `~/.vimrc` and `~/.gvimrc` |
 | `dotfiles.tmux` | AppVMs with tmux (not included anywhere yet) | Shared state, not a qube: installs `~/.tmux.conf`. `_screenrc` is kept in `salt/dotfiles/files/` but no state uses it yet |
+| `git` | AppVMs whose template has git (via `backup`, `gis` for gis-desktop, `work`) | Shared state, not a qube: shows the git branch and changes in the bash prompt, through a marked block in `~/.bashrc` |
 | `nemo` | Templates with nemo installed (via `backup`, `gis`, `work`) | Adds the "Copy to VM" and "Move to VM" actions to nemo's right-click menu, makes list view the default and opens nemo with Ctrl+Alt+F; not a qube of its own |
 | `printer`, `vpn` | — | `files/` only; `init.sls` still to write |
 
@@ -90,12 +91,11 @@ sudo qubesctl --skip-dom0 --targets=fedora-43-xfce-backup,debian-13-xfce-gis,deb
 qvm-shutdown --wait fedora-43-xfce-backup debian-13-xfce-gis debian-13-xfce-ansible debian-13-xfce-work
 ```
 
-Apply dom0 again to fill in gis-desktop's app menu, then set up the AppVMs
-(`work` has no AppVM state):
+Apply dom0 again to fill in gis-desktop's app menu, then set up the AppVMs:
 
 ```bash
 sudo qubesctl state.apply
-sudo qubesctl --skip-dom0 --targets=backup,gis-desktop,gis-server,ansible-ctl state.apply
+sudo qubesctl --skip-dom0 --targets=backup,gis-desktop,gis-server,ansible-ctl,work state.apply
 ```
 
 Restart the GIS qubes and apply gis-server again to create its database:
@@ -122,7 +122,7 @@ Apply them to dom0, the templates and the AppVMs:
 ```bash
 sudo qubesctl state.apply
 sudo qubesctl --skip-dom0 --targets=fedora-43-xfce-backup,debian-13-xfce-gis,debian-13-xfce-ansible,debian-13-xfce-work state.apply
-sudo qubesctl --skip-dom0 --targets=backup,gis-desktop,gis-server,ansible-ctl state.apply
+sudo qubesctl --skip-dom0 --targets=backup,gis-desktop,gis-server,ansible-ctl,work state.apply
 ```
 
 The formulas install missing packages but do not upgrade installed ones. To
@@ -236,7 +236,7 @@ sudo qubes-vm-update --targets=debian-13-xfce-ansible
 
 ### work
 
-Template `debian-13-xfce-work`, AppVM `work`. The AppVM has no state of its own.
+Template `debian-13-xfce-work`, AppVM `work`.
 
 **Create**
 
@@ -248,6 +248,7 @@ sudo qubesctl top.enable work
 sudo qubesctl state.apply
 sudo qubesctl --skip-dom0 --targets=debian-13-xfce-work state.apply
 qvm-shutdown --wait debian-13-xfce-work
+sudo qubesctl --skip-dom0 --targets=work state.apply
 ```
 
 **Update**
@@ -255,6 +256,7 @@ qvm-shutdown --wait debian-13-xfce-work
 ```bash
 sudo qubesctl state.apply
 sudo qubesctl --skip-dom0 --targets=debian-13-xfce-work state.apply
+sudo qubesctl --skip-dom0 --targets=work state.apply
 sudo qubes-vm-update --targets=debian-13-xfce-work
 ```
 

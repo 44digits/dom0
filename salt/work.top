@@ -4,6 +4,7 @@
 #   sudo qubesctl state.apply
 #   sudo qubesctl --skip-dom0 --targets=debian-13-xfce-work state.apply
 #   qvm-shutdown --wait debian-13-xfce-work
+#   sudo qubesctl --skip-dom0 --targets=work state.apply
 # Qube names are written out here: qubesctl renders top files without the
 # user file environment, so they cannot import work/settings.jinja. Keep
 # them in step with that file.
@@ -12,3 +13,5 @@ user:
     - work.create
   debian-13-xfce-work:
     - work.template
+  work:
+    - work.appvm

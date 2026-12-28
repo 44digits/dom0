@@ -3,7 +3,7 @@
 #
 # rclone + fuse3 for mount-backup, openssh-server and rsync for qube_backup,
 # which reaches the backup qube with qvm-connect-tcp 2222:backup:22,
-# and nemo (with the Copy/Move to VM actions, list view and Ctrl+Alt+F).
+# nemo (with the Copy/Move to VM actions, list view and Ctrl+Alt+F), and git.
 
 include:
   - nemo
