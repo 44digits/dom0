@@ -5,6 +5,9 @@
 # Lets qubes connect to these qubes, on one port each:
 #   backup    22 (ssh), as qube_backup and qube_restore need
 #   printer   631 (CUPS), as printerConnect and qube_launcher's printer-connect need
+# Makes the gpg qube the split GPG key qube: any qube can ask to use its keys, dom0
+# asks you each time, and no other qube can be used for this. The rules are in a
+# file of their own, which this script overwrites: change them here.
 # Sets the keys for copy and paste between qubes to Win+C and Win+V. A qube picks
 # them up the next time it starts.
 # Attaches the ethernet card to sys-net and two USB controllers to sys-usb, with
@@ -23,6 +26,8 @@
 set -euo pipefail
 
 declare -r POLICY="/etc/qubes/policy.d/30-user-networking.policy"
+declare -r GPG_POLICY="/etc/qubes/policy.d/30-user-gpg.policy"
+declare -r GPG_QUBE="gpg"
 # PCI devices; "qvm-pci list" in dom0 shows the addresses
 declare -r ETHERNET_PCI="dom0:00_1f.6"    # Intel I219-V
 declare -r USB_INTEL_PCI="dom0:00_14.0"   # Intel Tiger Lake-H USB 3.2
@@ -43,6 +48,30 @@ allow_connections_to() {
     if sudo grep -qE "^qubes\.ConnectTCP\s+\*${RULE_END}" "${POLICY}"; then
         sudo sed -i -E "/^qubes\.ConnectTCP\s+\*${RULE_END}/d" "${POLICY}"
         echo "Removed the rule that allowed every port on ${QUBE}"
+    fi
+}
+
+# Let qubes use the keys in the split GPG key qube, after a question in dom0
+setup_split_gpg() {
+    local -r QUBE="$1"
+    local RULES
+    RULES="$(cat <<EOF
+# Managed by dom0-setup: split GPG, with the keys in ${QUBE}
+qubes.Gpg           *  @anyvm  ${QUBE}  ask  default_target=${QUBE}
+qubes.GpgImportKey  *  @anyvm  ${QUBE}  ask  default_target=${QUBE}
+qubes.Gpg           *  @anyvm  @anyvm  deny
+qubes.GpgImportKey  *  @anyvm  @anyvm  deny
+EOF
+)"
+    declare -r RULES
+    if [[ "$(sudo cat "${GPG_POLICY}" 2>/dev/null)" == "${RULES}" ]]; then
+        echo "${GPG_POLICY} is already up to date"
+    else
+        echo "${RULES}" | sudo tee "${GPG_POLICY}"
+        echo "Wrote ${GPG_POLICY}"
+    fi
+    if ! qvm-check --quiet "${QUBE}" 2>/dev/null; then
+        echo "Note: there is no ${QUBE} qube yet; the trusted salt formula creates it"
     fi
 }
 
@@ -116,6 +145,9 @@ command -v qvm-run >/dev/null || { echo "Error: this script must run in dom0" >&
 echo "== Networking policy =="
 allow_connections_to backup 22
 allow_connections_to printer 631
+
+echo "== Split GPG policy =="
+setup_split_gpg "${GPG_QUBE}"
 
 echo "== Keyboard =="
 # Mod4 is the Windows key

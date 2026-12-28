@@ -10,7 +10,7 @@ dom0 at `~/dom0`.
 
 | Folder | Runs in | What it holds |
 | --- | --- | --- |
-| `bootstrap/` | dom0 | `sync-from-dev`, `sync-to-dev` (copy the repo between dev and dom0), `install`, `dom0-setup` (lets qubes connect to the backup and printer qubes, sets the copy and paste keys, sets which PCI devices sys-net and sys-usb get) |
+| `bootstrap/` | dom0 | `sync-from-dev`, `sync-to-dev` (copy the repo between dev and dom0), `install`, `dom0-setup` (lets qubes connect to the backup and printer qubes, sets the split GPG policy, sets the copy and paste keys, sets which PCI devices sys-net and sys-usb get) |
 | `dom0/bin/` | dom0 | `qube_*` utilities |
 | `dom0/lib/` | dom0 | Functions sourced by the scripts in `dom0/bin`: `qubes_functions`, and `backup_access` (temporary ssh keys for `qube_backup` and `qube_restore`) |
 | `wallpapers/` | dom0 | Desktop background images (gitignored until organized) |
@@ -64,8 +64,8 @@ bash ~/sync-from-dev --all && rm ~/sync-from-dev
 
 Then let qubes connect to `backup` (port 22) and `printer` (port 631), which `qube_backup`,
 `qube_restore` and `printerConnect` need. It adds the rules to
-`/etc/qubes/policy.d/30-user-networking.policy`. It also sets the copy and paste
-keys, attaches the ethernet card to `sys-net` and two USB controllers to
+`/etc/qubes/policy.d/30-user-networking.policy`. It also writes the
+[split GPG](#split-gpg) policy, sets the copy and paste keys, attaches the ethernet card to `sys-net` and two USB controllers to
 `sys-usb`, and detaches the third USB controller, `dom0:01_00.0`, from `sys-usb`
 so that dom0 keeps it. A qube that needs a change is restarted: shut down the
 qubes that use `sys-net` first, and expect devices on `sys-usb` to stop briefly.
@@ -336,6 +336,35 @@ are listed in `salt/trusted/settings.jinja`. All three qubes get the shared
 | `gpg` | none | `appendPDF`, `doublePDF`, `img2pdf` |
 
 Change any of this in `salt/trusted/settings.jinja`.
+
+#### Split GPG
+
+`gpg` holds the private keys, and other qubes use them through
+[split GPG](https://www.qubes-os.org/doc/split-gpg/) without seeing them.
+`dom0-setup` writes the policy, `/etc/qubes/policy.d/30-user-gpg.policy`: any qube
+can ask, only `gpg` can answer, and dom0 asks you each time. `gpg` then asks too,
+and remembers a yes for 3 hours per qube (`gpg_autoaccept`).
+
+By hand: create or import the keys in `gpg`. The formula does not touch them.
+
+To use the keys from a qube whose template has `qubes-gpg-split`, such as `dev`, run
+this in it and restart it:
+
+```bash
+echo gpg | sudo tee /rw/config/gpg-split-domain
+```
+
+Then test it there; it should list the keys in `gpg`:
+
+```bash
+qubes-gpg-client-wrapper -K
+```
+
+For signed git commits there:
+
+```bash
+git config --global gpg.program qubes-gpg-client-wrapper
+```
 
 **Create**
 
