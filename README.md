@@ -31,10 +31,11 @@ work from PATH or through a symlink.
 | `localhub` | dom0, debian-13-xfce-ansible, ansible-ctl (`localhub.top`) | Creates the ansible-ctl qube for the localhub Ansible project: template packages, firewall, SSH key, Vault password, `~/bin/firstRun` setup script |
 | `gis` | dom0, debian-13-xfce-gis, gis-desktop, gis-server (`gis.top`) | Creates the GIS template (QGIS, GDAL, Docker, PostgreSQL/PostGIS, Python 3, uv, gvim, nemo) and two qubes: gis-server runs PostgreSQL with a `gis` PostGIS database, gis-desktop reaches it at `localhost:5432` over qrexec; both get the vim dotfiles. Replaces `dom0/bin/qube_make_gis` |
 | `work` | dom0, debian-13-xfce-work, work (`work.top`) | Creates the work template (the `[plus]` package list from `qube_admin`: office, graphics, LaTeX, media tools; nemo actions; Claude Desktop from Anthropic's apt repo; a pinned WorkFlowy `.deb` and Workflowy MCP AppImage) and the work qube on it: green, 6 vCPUs, 6000 MB max memory, 40 GB private storage, network through sys-firewall |
+| `trusted` | dom0, debian-13-xfce-trusted (`trusted.top`) | Creates the trusted template, for offline and sensitive qubes: the `[min]` package list from `qube_admin` (gnucash, pass, otpclient, gocryptfs, split GPG, PDF tools) and the nemo actions. No AppVM of its own |
 | `dotfiles.vim` | AppVMs with vim or gvim (via `gis`) | Shared state, not a qube: installs `~/.vimrc` and `~/.gvimrc` |
 | `dotfiles.tmux` | AppVMs with tmux (not included anywhere yet) | Shared state, not a qube: installs `~/.tmux.conf`. `_screenrc` is kept in `salt/dotfiles/files/` but no state uses it yet |
 | `git` | AppVMs whose template has git (via `backup`, `gis` for gis-desktop, `work`) | Shared state, not a qube: shows the git branch and changes in the bash prompt, through a marked block in `~/.bashrc` |
-| `nemo` | Templates with nemo installed (via `backup`, `gis`, `work`) | Adds the "Copy to VM" and "Move to VM" actions to nemo's right-click menu, makes list view the default and opens nemo with Ctrl+Alt+F; not a qube of its own |
+| `nemo` | Templates with nemo installed (via `backup`, `gis`, `trusted`, `work`) | Adds the "Copy to VM" and "Move to VM" actions to nemo's right-click menu, makes list view the default and opens nemo with Ctrl+Alt+F; not a qube of its own |
 | `printer`, `vpn` | — | `files/` only; `init.sls` still to write |
 
 ## Secrets
@@ -89,6 +90,7 @@ Enable every formula, then create the templates and qubes from dom0:
 sudo qubesctl top.enable backup
 sudo qubesctl top.enable gis
 sudo qubesctl top.enable localhub
+sudo qubesctl top.enable trusted
 sudo qubesctl top.enable work
 sudo qubesctl state.apply
 ```
@@ -96,8 +98,8 @@ sudo qubesctl state.apply
 Set up the templates and shut them down, so the AppVMs start with the result:
 
 ```bash
-sudo qubesctl --skip-dom0 --targets=fedora-43-xfce-backup,debian-13-xfce-gis,debian-13-xfce-ansible,debian-13-xfce-work state.apply
-qvm-shutdown --wait fedora-43-xfce-backup debian-13-xfce-gis debian-13-xfce-ansible debian-13-xfce-work
+sudo qubesctl --skip-dom0 --targets=fedora-43-xfce-backup,debian-13-xfce-gis,debian-13-xfce-ansible,debian-13-xfce-trusted,debian-13-xfce-work state.apply
+qvm-shutdown --wait fedora-43-xfce-backup debian-13-xfce-gis debian-13-xfce-ansible debian-13-xfce-trusted debian-13-xfce-work
 ```
 
 Apply dom0 again to fill in gis-desktop's app menu, then set up the AppVMs:
@@ -130,7 +132,7 @@ Apply them to dom0, the templates and the AppVMs:
 
 ```bash
 sudo qubesctl state.apply
-sudo qubesctl --skip-dom0 --targets=fedora-43-xfce-backup,debian-13-xfce-gis,debian-13-xfce-ansible,debian-13-xfce-work state.apply
+sudo qubesctl --skip-dom0 --targets=fedora-43-xfce-backup,debian-13-xfce-gis,debian-13-xfce-ansible,debian-13-xfce-trusted,debian-13-xfce-work state.apply
 sudo qubesctl --skip-dom0 --targets=backup,gis-desktop,gis-server,ansible-ctl,work state.apply
 ```
 
@@ -138,7 +140,7 @@ The formulas install missing packages but do not upgrade installed ones. To
 upgrade the packages, use the Qubes Update tool or:
 
 ```bash
-sudo qubes-vm-update --targets=fedora-43-xfce-backup,debian-13-xfce-gis,debian-13-xfce-ansible,debian-13-xfce-work
+sudo qubes-vm-update --targets=fedora-43-xfce-backup,debian-13-xfce-gis,debian-13-xfce-ansible,debian-13-xfce-trusted,debian-13-xfce-work
 ```
 
 Restart running AppVMs to pick up template changes.
@@ -241,6 +243,34 @@ sudo qubesctl state.apply
 sudo qubesctl --skip-dom0 --targets=debian-13-xfce-ansible state.apply
 sudo qubesctl --skip-dom0 --targets=ansible-ctl state.apply
 sudo qubes-vm-update --targets=debian-13-xfce-ansible
+```
+
+### trusted
+
+Template `debian-13-xfce-trusted`, no AppVM. The packages are the `[min]` list
+from `qube_admin`; change them in `salt/trusted/settings.jinja`.
+
+**Create**
+
+```bash
+sudo qubesctl top.enable trusted
+sudo qubesctl state.apply
+sudo qubesctl --skip-dom0 --targets=debian-13-xfce-trusted state.apply
+qvm-shutdown --wait debian-13-xfce-trusted
+```
+
+To move an existing qube to it, shut the qube down, then in dom0:
+
+```bash
+qvm-prefs <qube> template debian-13-xfce-trusted
+```
+
+**Update**
+
+```bash
+sudo qubesctl state.apply
+sudo qubesctl --skip-dom0 --targets=debian-13-xfce-trusted state.apply
+sudo qubes-vm-update --targets=debian-13-xfce-trusted
 ```
 
 ### work

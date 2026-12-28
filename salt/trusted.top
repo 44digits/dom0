@@ -1,0 +1,14 @@
+# trusted: the trusted template, for offline and sensitive qubes.
+# Apply in this order (see salt/trusted/create.sls):
+#   sudo qubesctl top.enable trusted
+#   sudo qubesctl state.apply
+#   sudo qubesctl --skip-dom0 --targets=debian-13-xfce-trusted state.apply
+#   qvm-shutdown --wait debian-13-xfce-trusted
+# Qube names are written out here: qubesctl renders top files without the
+# user file environment, so they cannot import trusted/settings.jinja. Keep
+# them in step with that file.
+user:
+  dom0:
+    - trusted.create
+  debian-13-xfce-trusted:
+    - trusted.template

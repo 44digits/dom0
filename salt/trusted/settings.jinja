@@ -1,0 +1,32 @@
+{#
+  Settings for the trusted formula: one Debian template for offline and
+  sensitive qubes (files, finance, gpg, ...). It has no AppVM of its own.
+  Imported by every trusted/*.sls file.
+#}
+{% set trusted = {
+    'base_template': 'debian-13-xfce',
+    'template': 'debian-13-xfce-trusted',
+    'packages': [
+        'eog',
+        'evince',
+        'libimage-exiftool-perl',
+        'gnucash',
+        'gocryptfs',
+        'gpg',
+        'libdbd-sqlite3',
+        'nautilus',
+        'nemo',
+        'otpclient',
+        'pass',
+        'pdfarranger',
+        'pdftk-java',
+        'qubes-gpg-split',
+        'rsync',
+        'scrypt',
+    ],
+} %}
+{#
+  packages: the [min] list in dom0/bin/qube_admin, with two virtual names
+  replaced by the Debian 13 packages that provide them: exiftool is
+  libimage-exiftool-perl, pdftk is pdftk-java.
+#}
