@@ -2,10 +2,11 @@
 # work.template — runs in the template (debian-13-xfce-work).
 #
 # Installs the desktop, office, graphics and LaTeX packages that qube_admin
-# lists for its [plus] template, nemo's Copy/Move to VM actions, Claude
-# Desktop, WorkFlowy and Workflowy MCP.
+# lists for its [plus] template, nemo's Copy/Move to VM actions, Firefox with
+# its defaults and extensions, Claude Desktop, WorkFlowy and Workflowy MCP.
 
 include:
+  - firefox
   - nemo
 
 work-packages:

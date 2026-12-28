@@ -1,0 +1,18 @@
+# disp: the Fedora template and fedora-disp, for browsing disposables.
+# Apply in this order (see salt/disp/create.sls):
+#   sudo qubesctl top.enable disp
+#   sudo qubesctl state.apply
+#   sudo qubesctl --skip-dom0 --targets=fedora-43-xfce-disp state.apply
+#   qvm-shutdown --wait fedora-43-xfce-disp
+#   sudo qubesctl --skip-dom0 --targets=fedora-disp state.apply
+#   qvm-shutdown --wait fedora-disp
+# Qube names are written out here: qubesctl renders top files without the
+# user file environment, so they cannot import disp/settings.jinja. Keep
+# them in step with that file.
+user:
+  dom0:
+    - disp.create
+  fedora-43-xfce-disp:
+    - disp.template
+  fedora-disp:
+    - disp.appvm

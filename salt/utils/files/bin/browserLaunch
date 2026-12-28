@@ -4,25 +4,79 @@
 #
 # Date: 2026.12.28
 #
+# Asks for a search or an address and opens it in Firefox. Where the policies
+# without extensions are installed (see salt/firefox/clean.sls) it also offers
+# to start Firefox without extensions and with an empty profile, for banking.
+# That works only in a new disposable, before Firefox has been started in it.
+#
 
+declare -r _CLEANPOLICY="/usr/local/share/firefox/policies-clean.json"
+declare -r _POLICY="/etc/firefox/policies/policies.json"
+declare -a _FIELDS=(--add-combo="Type:" --combo-values="search|url")
+declare -a _BROWSER=(firefox)
 declare _RESPONSE
+declare _EXTENSIONS="on"
+declare _PROFILE
+
+function fail () {
+    declare -r _MESSAGE="$1"
+
+    echo "ERROR: browserLaunch: $_MESSAGE" >&2
+    zenity --error --title="Browser launch" --text="$_MESSAGE" 2>/dev/null
+    exit 1
+}
+
+
+# turn off the extensions in this disposable and use an empty profile
+function clean_browser () {
+    if [[ "$(qubesdb-read /qubes-vm-persistence)" != "none" ]]; then
+        fail "Turning extensions off works only in a disposable."
+    fi
+
+    if pgrep -u "$(id -u)" -x 'firefox|firefox-esr|firefox-bin' >/dev/null; then
+        fail "Firefox is already running here. Start a new disposable."
+    fi
+
+    # this disposable only: the template and other disposables keep them
+    sudo install -m 0644 "$_CLEANPOLICY" "$_POLICY" \
+        || fail "Could not turn off the extensions."
+
+    _PROFILE=$(mktemp -d) || fail "Could not create a profile."
+    _BROWSER+=(--no-remote --profile "$_PROFILE")
+}
+
+
+if [[ -f "$_CLEANPOLICY" ]]; then
+    _FIELDS+=(--add-combo="Extensions:" --combo-values="on|off")
+fi
 
 # assigned apart from declare, which would hide zenity's exit status
 _RESPONSE=$(zenity \
     --forms \
     --title="Browser launch" \
     --text="Browser launch" \
-    --add-combo="Type:" --combo-values="search|url" \
+    --separator="|" \
+    "${_FIELDS[@]}" \
     --add-entry="") || exit 1
 
-# split at the first | only, the text can contain more
+# split at the first | of each field only, the text can contain more
 declare -r _BROWSERTYPE="${_RESPONSE%%|*}"
-declare -r _TEXT="${_RESPONSE#*|}"
+_RESPONSE="${_RESPONSE#*|}"
+
+if [[ -f "$_CLEANPOLICY" ]]; then
+    _EXTENSIONS="${_RESPONSE%%|*}"
+    _RESPONSE="${_RESPONSE#*|}"
+fi
+declare -r _TEXT="$_RESPONSE"
+
+if [[ "$_EXTENSIONS" == "off" ]]; then
+    clean_browser
+fi
 
 if [[ -z "$_TEXT" ]]; then
-    exec firefox
+    exec "${_BROWSER[@]}"
 elif [[ "$_BROWSERTYPE" == "search" ]]; then
-    exec firefox --search "$_TEXT"
+    exec "${_BROWSER[@]}" --search "$_TEXT"
 else
-    exec firefox "$_TEXT"
+    exec "${_BROWSER[@]}" "$_TEXT"
 fi

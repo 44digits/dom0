@@ -32,6 +32,9 @@ work from PATH or through a symlink.
 | `gis` | dom0, debian-13-xfce-gis, gis-desktop, gis-server (`gis.top`) | Creates the GIS template (QGIS, GDAL, Docker, PostgreSQL/PostGIS, Python 3, uv, gvim, nemo) and two qubes: gis-server runs PostgreSQL with a `gis` PostGIS database, gis-desktop reaches it at `localhost:5432` over qrexec; both get the shared `userconfig` setup. Replaces `dom0/bin/qube_make_gis` |
 | `work` | dom0, debian-13-xfce-work, work (`work.top`) | Creates the work template (the `[plus]` package list from `qube_admin`: office, graphics, LaTeX, media tools; nemo actions; Claude Desktop from Anthropic's apt repo; a pinned WorkFlowy `.deb` and Workflowy MCP AppImage) and the work qube on it: green, 6 vCPUs, 6000 MB max memory, 40 GB private storage, network through sys-firewall |
 | `trusted` | dom0, debian-13-xfce-trusted (`trusted.top`) | Creates the trusted template, for offline and sensitive qubes: the `[min]` package list from `qube_admin` (gnucash, pass, otpclient, gocryptfs, split GPG, PDF tools) and the nemo actions. No AppVM of its own |
+| `disp` | dom0, fedora-43-xfce-disp, fedora-disp (`disp.top`) | Creates the Fedora template and the disposable template `fedora-disp` used for browsing: red, 2 vCPUs, 4000 MB max memory, network through sys-firewall. Firefox comes from `firefox`; `browserLaunch` is added with an app menu entry, and can start Firefox without extensions for banking |
+| `firefox` | Templates (via `disp`, `work`) | Not a qube: Firefox defaults (privacy, no telemetry or AI features except translation, blank home page and tabs, Google search) and the uBlock Origin, Privacy Badger and Print Edit WE extensions. Makes Firefox the default browser in Debian templates. Works in Debian and Fedora |
+| `firefox.clean` | Disposable templates (via `disp`) | Not a qube: installs the policies `browserLaunch` uses to start Firefox without extensions in a new disposable |
 | `userconfig` | AppVMs (via `backup`, `gis`, `localhub`, `work`) | Shared state, not a qube: the user setup every AppVM gets. Includes `dotfiles.vim` and `git`, and adds `alias rm='rm -i'` through a marked block in `~/.bashrc`. Include it from the AppVM state of each new qube |
 | `dotfiles.vim` | AppVMs (via `userconfig`) | Shared state, not a qube: installs `~/.vimrc` and `~/.gvimrc` |
 | `dotfiles.tmux` | AppVMs with tmux (not included anywhere yet) | Shared state, not a qube: installs `~/.tmux.conf`. `_screenrc` is kept in `salt/dotfiles/files/` but no state uses it yet |
@@ -82,13 +85,14 @@ only the qubes they name.
 
 ### Create all templates and AppVMs
 
-If a `work` qube already exists, shut it down first: it is kept, with its data,
-and moved to the new template.
+If a `work` or `fedora-disp` qube already exists, shut it down first: it is kept,
+with its data, and moved to the new template.
 
 Enable every formula, then create the templates and qubes from dom0:
 
 ```bash
 sudo qubesctl top.enable backup
+sudo qubesctl top.enable disp
 sudo qubesctl top.enable gis
 sudo qubesctl top.enable localhub
 sudo qubesctl top.enable trusted
@@ -99,15 +103,21 @@ sudo qubesctl state.apply
 Set up the templates and shut them down, so the AppVMs start with the result:
 
 ```bash
-sudo qubesctl --skip-dom0 --targets=fedora-43-xfce-backup,debian-13-xfce-gis,debian-13-xfce-ansible,debian-13-xfce-trusted,debian-13-xfce-work state.apply
-qvm-shutdown --wait fedora-43-xfce-backup debian-13-xfce-gis debian-13-xfce-ansible debian-13-xfce-trusted debian-13-xfce-work
+sudo qubesctl --skip-dom0 --targets=fedora-43-xfce-backup,fedora-43-xfce-disp,debian-13-xfce-gis,debian-13-xfce-ansible,debian-13-xfce-trusted,debian-13-xfce-work state.apply
+qvm-shutdown --wait fedora-43-xfce-backup fedora-43-xfce-disp debian-13-xfce-gis debian-13-xfce-ansible debian-13-xfce-trusted debian-13-xfce-work
 ```
 
 Apply dom0 again to fill in gis-desktop's app menu, then set up the AppVMs:
 
 ```bash
 sudo qubesctl state.apply
-sudo qubesctl --skip-dom0 --targets=backup,gis-desktop,gis-server,ansible-ctl,work state.apply
+sudo qubesctl --skip-dom0 --targets=backup,fedora-disp,gis-desktop,gis-server,ansible-ctl,work state.apply
+```
+
+Shut down `fedora-disp`, so new disposables get the result:
+
+```bash
+qvm-shutdown --wait fedora-disp
 ```
 
 Restart the GIS qubes and apply gis-server again to create its database:
@@ -133,18 +143,18 @@ Apply them to dom0, the templates and the AppVMs:
 
 ```bash
 sudo qubesctl state.apply
-sudo qubesctl --skip-dom0 --targets=fedora-43-xfce-backup,debian-13-xfce-gis,debian-13-xfce-ansible,debian-13-xfce-trusted,debian-13-xfce-work state.apply
-sudo qubesctl --skip-dom0 --targets=backup,gis-desktop,gis-server,ansible-ctl,work state.apply
+sudo qubesctl --skip-dom0 --targets=fedora-43-xfce-backup,fedora-43-xfce-disp,debian-13-xfce-gis,debian-13-xfce-ansible,debian-13-xfce-trusted,debian-13-xfce-work state.apply
+sudo qubesctl --skip-dom0 --targets=backup,fedora-disp,gis-desktop,gis-server,ansible-ctl,work state.apply
 ```
 
 The formulas install missing packages but do not upgrade installed ones. To
 upgrade the packages, use the Qubes Update tool or:
 
 ```bash
-sudo qubes-vm-update --targets=fedora-43-xfce-backup,debian-13-xfce-gis,debian-13-xfce-ansible,debian-13-xfce-trusted,debian-13-xfce-work
+sudo qubes-vm-update --targets=fedora-43-xfce-backup,fedora-43-xfce-disp,debian-13-xfce-gis,debian-13-xfce-ansible,debian-13-xfce-trusted,debian-13-xfce-work
 ```
 
-Restart running AppVMs to pick up template changes.
+Restart running AppVMs, and shut down `fedora-disp`, to pick up template changes.
 
 The **Update** steps below assume `sync-from-dev` and `install` have been run.
 
@@ -182,6 +192,69 @@ sudo qubesctl --skip-dom0 --targets=fedora-43-xfce-backup state.apply
 sudo qubesctl --skip-dom0 --targets=backup state.apply
 sudo qubes-vm-update --targets=fedora-43-xfce-backup
 ```
+
+### disp
+
+Template `fedora-43-xfce-disp`, disposable template `fedora-disp`.
+
+**Create**
+
+If `fedora-disp` already exists, shut it down first: it is kept and moved to this
+template.
+
+```bash
+sudo qubesctl top.enable disp
+sudo qubesctl state.apply
+sudo qubesctl --skip-dom0 --targets=fedora-43-xfce-disp state.apply
+qvm-shutdown --wait fedora-43-xfce-disp
+sudo qubesctl --skip-dom0 --targets=fedora-disp state.apply
+qvm-shutdown --wait fedora-disp
+```
+
+**Use**
+
+Pick BrowserLaunch in the `fedora-disp` disposable menu: it asks for a search or
+an address and opens it in Firefox in a new disposable. For banking, shopping
+and other logins, set Extensions to `off`: Firefox then starts with an empty
+profile and no extensions. This works only in a new disposable, before Firefox
+has been started in it. The same dialog from dom0:
+
+```bash
+qvm-run --dispvm=fedora-disp browserLaunch
+```
+
+If BrowserLaunch is missing from the menu, start `fedora-disp` and refresh the
+menu from dom0:
+
+```bash
+qvm-sync-appmenus fedora-disp
+```
+
+Each new browsing disposable downloads the extensions from addons.mozilla.org,
+so they appear a few seconds after Firefox opens.
+
+**Update**
+
+```bash
+sudo qubesctl state.apply
+sudo qubesctl --skip-dom0 --targets=fedora-43-xfce-disp state.apply
+sudo qubesctl --skip-dom0 --targets=fedora-disp state.apply
+qvm-shutdown --wait fedora-disp
+sudo qubes-vm-update --targets=fedora-43-xfce-disp
+```
+
+### firefox
+
+`disp` and `work` include it. To set up another template, such as the one
+`study` uses, without a formula of its own:
+
+```bash
+sudo qubesctl --skip-dom0 --targets=<template> state.sls firefox saltenv=user
+```
+
+Then restart the qubes on it. The extensions and search engine are in
+`salt/firefox/settings.jinja`, the other defaults in `salt/firefox/files`. Firefox
+asks for a primary password the first time you save a login.
 
 ### gis
 

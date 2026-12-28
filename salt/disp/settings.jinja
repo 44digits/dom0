@@ -1,0 +1,23 @@
+{#
+  Settings for the disp formula: one Fedora template and the disposable
+  template fedora-disp, which every browsing and banking disposable starts
+  from. Imported by every disp/*.sls file.
+#}
+{% set disp = {
+    'base_template': 'fedora-43-xfce',
+    'template': 'fedora-43-xfce-disp',
+    'appvm': 'fedora-disp',
+    'label': 'red',
+    'netvm': 'sys-firewall',
+    'memory': 900,
+    'maxmem': 4000,
+    'vcpus': 2,
+    'qrexec_timeout': 200,
+    'menu': ['browserLaunch.desktop'],
+} %}
+{#
+  The names and values are those of fedora-disp in dom0/bin/qube_admin.
+  memory and maxmem are in MB.
+  menu: .desktop files added to the qube's app menu, next to the ones already
+  there. disp.appvm installs browserLaunch.desktop.
+#}

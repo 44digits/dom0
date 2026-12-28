@@ -1,0 +1,46 @@
+{
+  "policies": {
+{%- if extensions %}
+    "ExtensionSettings": {
+{%- for id, name in extensions | dictsort %}
+      "{{ id }}": {
+        "installation_mode": "normal_installed",
+        "install_url": "https://addons.mozilla.org/firefox/downloads/latest/{{ name }}/latest.xpi"
+      }{{ '' if loop.last else ',' }}
+{%- endfor %}
+    },
+    "3rdparty": {
+      "Extensions": {
+        "jid1-MnnxcxisBPnSXQ@jetpack": {
+          "showIntroPage": false
+        }
+      }
+    },
+{%- endif %}
+    "PrimaryPassword": true,
+    "SearchEngines": {
+      "Default": "{{ search_engine }}"
+    },
+    "Homepage": {
+      "StartPage": "none",
+      "Locked": false
+    },
+    "AIControls": {
+      "Default": {
+        "Value": "blocked",
+        "Locked": false
+      },
+      "Translations": {
+        "Value": "available",
+        "Locked": false
+      }
+    },
+    "UserMessaging": {
+      "ExtensionRecommendations": false,
+      "FeatureRecommendations": false,
+      "MoreFromMozilla": false,
+      "SkipOnboarding": true,
+      "Locked": false
+    }
+  }
+}
