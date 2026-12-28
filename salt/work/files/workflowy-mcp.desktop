@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Workflowy MCP
+Comment=Workflowy MCP Server Desktop App
+Exec=/usr/bin/workflowy-mcp
+Icon=workflowy-mcp
+StartupWMClass=workflowy-local-mcp
+Terminal=false
+Categories=Office;

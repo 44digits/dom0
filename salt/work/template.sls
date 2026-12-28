@@ -3,7 +3,7 @@
 #
 # Installs the desktop, office, graphics and LaTeX packages that qube_admin
 # lists for its [plus] template, nemo's Copy/Move to VM actions, Claude
-# Desktop and WorkFlowy.
+# Desktop, WorkFlowy and Workflowy MCP.
 
 include:
   - nemo
@@ -73,3 +73,53 @@ work-workflowy:
     - unless: test "$(dpkg-query -W -f '${db:Status-Abbrev}${Version}' workflowy)" = 'ii {{ work.workflowy_version }}'
     - require:
       - pkg: work-packages
+
+# Workflowy MCP is released only as an AppImage: fetch the pinned version the
+# same way and put it in /opt, with a workflowy-mcp command and a menu entry.
+# The path has no version in it, so it stays the same after an upgrade. To
+# upgrade, change workflowy_mcp_version and workflowy_mcp_sha256 in
+# work/settings.jinja and apply again.
+work-workflowy-mcp:
+  cmd.run:
+    - shell: /bin/bash
+    - name: |
+        set -euo pipefail
+        mkdir -p /opt/workflowy-mcp
+        tmp=$(mktemp -p /opt/workflowy-mcp)
+        trap 'rm -f "$tmp"' EXIT
+        curl -fsSL --proxy {{ work.updates_proxy }} -o "$tmp" \
+            'https://github.com/rodolfo-terriquez/workflowy-local-mcp/releases/download/v{{ work.workflowy_mcp_version }}/Workflowy.MCP_{{ work.workflowy_mcp_version }}_amd64.AppImage'
+        echo "{{ work.workflowy_mcp_sha256 }}  $tmp" | sha256sum -c --quiet -
+        chmod 755 "$tmp"
+        mv -f "$tmp" /opt/workflowy-mcp/workflowy-mcp.AppImage
+    - unless: echo '{{ work.workflowy_mcp_sha256 }}  /opt/workflowy-mcp/workflowy-mcp.AppImage' | sha256sum -c --status -
+    - require:
+      - pkg: work-packages
+
+# AppImages mount themselves with fusermount3.
+work-workflowy-mcp-fuse:
+  pkg.installed:
+    - name: fuse3
+
+/usr/bin/workflowy-mcp:
+  file.symlink:
+    - target: /opt/workflowy-mcp/workflowy-mcp.AppImage
+    - require:
+      - cmd: work-workflowy-mcp
+
+/usr/share/icons/hicolor/128x128/apps/workflowy-mcp.png:
+  file.managed:
+    - source: salt://work/files/workflowy-mcp.png
+    - user: root
+    - group: root
+    - mode: '0644'
+    - makedirs: True
+
+/usr/share/applications/workflowy-mcp.desktop:
+  file.managed:
+    - source: salt://work/files/workflowy-mcp.desktop
+    - user: root
+    - group: root
+    - mode: '0644'
+    - require:
+      - file: /usr/bin/workflowy-mcp
