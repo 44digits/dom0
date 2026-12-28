@@ -4,8 +4,8 @@
                 else '/usr/lib/git-core/git-sh-prompt' %}
 # git — runs in an AppVM whose template has git installed.
 #
-# Not a qube of its own: shows the git branch in the bash prompt, with * for
-# unstaged and + for staged changes. Include it from the state of each qube
+# Not a qube of its own: sets a coloured bash prompt that shows the git branch,
+# with * for unstaged and + for staged changes. Include it from the state of each qube
 # that wants it (see gis.desktop). Works in Debian and Fedora qubes, with the
 # prompt script that comes with their git package.
 #
@@ -31,7 +31,20 @@ git-prompt:
         if [ -r {{ prompt }} ]; then
             source {{ prompt }}
             GIT_PS1_SHOWDIRTYSTATE=1
-            PS1='\u@\h:\w$(__git_ps1 " (%s)")\$ '
+            case "$TERM" in
+            xterm-color|*-256color)
+                PS1='${debian_chroot:+($debian_chroot)}\[\033[01;32m\]\u@\h\[\033[00m\]:\[\033[01;34m\]\w\[\033[00m\]$(__git_ps1 " (%s) ")\$ '
+                ;;
+            *)
+                PS1='${debian_chroot:+($debian_chroot)}\u@\h:\w$(__git_ps1 " (%s) ")\$ '
+                ;;
+            esac
+            # In a terminal window, set the title to user@host: dir
+            case "$TERM" in
+            xterm*|rxvt*)
+                PS1="\[\e]0;${debian_chroot:+($debian_chroot)}\u@\h: \w\a\]$PS1"
+                ;;
+            esac
         fi
     - require:
       - file: git-bashrc
