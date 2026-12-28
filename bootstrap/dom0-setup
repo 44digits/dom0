@@ -2,14 +2,15 @@
 #
 # dom0-setup — run in dom0, after sync-from-dev.
 #
-# Lets qubes connect to these qubes:
-#   backup    as qube_backup and qube_restore need
-#   printer   as printerConnect and qube_launcher's printer-connect need
+# Lets qubes connect to these qubes, on one port each:
+#   backup    22 (ssh), as qube_backup and qube_restore need
+#   printer   631 (CUPS), as printerConnect and qube_launcher's printer-connect need
 # Sets the keys for copy and paste between qubes to Win+C and Win+V. A qube picks
 # them up the next time it starts.
 # Attaches the ethernet card to sys-net with no-strict-reset. This restarts sys-net,
 # so shut down the qubes that use it (such as sys-firewall) first.
-# Safe to run again: a rule is only added if it is missing, and sys-net is left
+# Safe to run again: a rule is only added if it is missing, older rules that allowed
+# every port are removed, and sys-net is left
 # alone if the card is already set up.
 #
 # Usage: dom0-setup
@@ -25,16 +26,27 @@ declare -r ETHERNET_PCI="dom0:00_1f.6"
 
 allow_connections_to() {
     local -r QUBE="$1"
-    if sudo grep -qE "^qubes\.ConnectTCP\s+\*\s+@anyvm\s+${QUBE}\s+allow\s+target=${QUBE}\s*$" "${POLICY}" 2>/dev/null; then
-        echo "${POLICY} already allows connections to ${QUBE}"
+    local -r PORT="$2"
+    local -r RULE_END="\s+@anyvm\s+${QUBE}\s+allow\s+target=${QUBE}\s*$"
+    if sudo grep -qE "^qubes\.ConnectTCP\s+\+${PORT}${RULE_END}" "${POLICY}" 2>/dev/null; then
+        echo "${POLICY} already allows connections to ${QUBE} port ${PORT}"
     else
-        echo "qubes.ConnectTCP  *  @anyvm  ${QUBE}  allow  target=${QUBE}" | sudo tee -a "${POLICY}"
+        echo "qubes.ConnectTCP  +${PORT}  @anyvm  ${QUBE}  allow  target=${QUBE}" | sudo tee -a "${POLICY}"
         echo "Added to ${POLICY}"
+    fi
+    # Earlier versions allowed every port
+    if sudo grep -qE "^qubes\.ConnectTCP\s+\*${RULE_END}" "${POLICY}"; then
+        sudo sed -i -E "/^qubes\.ConnectTCP\s+\*${RULE_END}/d" "${POLICY}"
+        echo "Removed the rule that allowed every port on ${QUBE}"
     fi
 }
 
 attach_ethernet() {
-    if qvm-pci list sys-net | grep -F "${ETHERNET_PCI}" | grep -F "no-strict-reset=True" >/dev/null; then
+    local ATTACHED
+    local FAILED=""
+    ATTACHED="$(qvm-pci list sys-net | grep -F "${ETHERNET_PCI}" || true)"
+    declare -r ATTACHED
+    if [[ "${ATTACHED}" == *"no-strict-reset=True"* ]]; then
         echo "${ETHERNET_PCI} is already attached to sys-net"
         return
     fi
@@ -43,17 +55,25 @@ attach_ethernet() {
         echo "Error: could not shut down sys-net; shut down the qubes that use it, then run this again" >&2
         return 1
     fi
-    # Fails if the card is not attached yet, which is fine
-    sudo qvm-pci detach sys-net "${ETHERNET_PCI}" || true
-    sudo qvm-pci attach --persistent --option no-strict-reset=True sys-net "${ETHERNET_PCI}"
+    if [[ -n "${ATTACHED}" ]]; then
+        sudo qvm-pci detach sys-net "${ETHERNET_PCI}" || FAILED="detach"
+    fi
+    if [[ -z "${FAILED}" ]]; then
+        sudo qvm-pci attach --persistent --option no-strict-reset=True sys-net "${ETHERNET_PCI}" || FAILED="attach"
+    fi
+    # Start sys-net even after a failure, so it is not left off
     qvm-start sys-net
+    if [[ -n "${FAILED}" ]]; then
+        echo "Error: could not ${FAILED} ${ETHERNET_PCI}; sys-net was started again, but check its ethernet" >&2
+        return 1
+    fi
 }
 
 command -v qvm-run >/dev/null || { echo "Error: this script must run in dom0" >&2; exit 1; }
 
 echo "== Networking policy =="
-allow_connections_to backup
-allow_connections_to printer
+allow_connections_to backup 22
+allow_connections_to printer 631
 
 echo "== Keyboard =="
 # Mod4 is the Windows key
@@ -61,6 +81,6 @@ qvm-features dom0 gui-default-secure-copy-sequence "Mod4-c"
 qvm-features dom0 gui-default-secure-paste-sequence "Mod4-v"
 echo "Copy and paste between qubes: Mod4-c and Mod4-v"
 
-# Last, because it stops the script if sys-net is in use
+# Last, because it stops the script if it fails
 echo "== Ethernet =="
 attach_ethernet

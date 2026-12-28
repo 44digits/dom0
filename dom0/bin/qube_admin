@@ -991,7 +991,7 @@ EOF
     qvm-shutdown --wait $_VM 
 
     # enable port policy
-    echo "qubes.ConnectTCP  *  @anyvm  printer  allow  target=printer" \
+    echo "qubes.ConnectTCP  +631  @anyvm  printer  allow  target=printer" \
         | sudo tee --append /etc/qubes/policy.d/30-user-networking.policy
 
     echo

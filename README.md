@@ -64,7 +64,7 @@ bash ~/sync-from-dev --all && rm ~/sync-from-dev
 ~/dom0/bootstrap/install
 ```
 
-Then let qubes connect to the `backup` and `printer` qubes, which `qube_backup`,
+Then let qubes connect to `backup` (port 22) and `printer` (port 631), which `qube_backup`,
 `qube_restore` and `printerConnect` need. It adds the rules to
 `/etc/qubes/policy.d/30-user-networking.policy`. It also sets the copy and paste
 keys and attaches the ethernet card to `sys-net`, which restarts `sys-net`: shut
@@ -76,7 +76,8 @@ down the qubes that use it first.
 
 After that, `~/dom0/bootstrap/sync-from-dev` picks up the day's changes, and
 `install` refreshes `/srv/user_salt`. Run `dom0-setup` again only when it has
-changed; it adds only the rules that are missing, and leaves `sys-net` alone if
+changed; it adds only the rules that are missing, removes
+its older rules that allowed every port, and leaves `sys-net` alone if
 the card is already set up.
 
 The formulas clone the base templates `debian-13-xfce` and `fedora-43-xfce`,

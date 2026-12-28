@@ -1,3 +1,3 @@
-qubes.ConnectTCP  *  @anyvm  printer  allow  target=printer
-qubes.ConnectTCP  *  @anyvm  backup  allow  target=backup
+qubes.ConnectTCP  +631  @anyvm  printer  allow  target=printer
+qubes.ConnectTCP  +22  @anyvm  backup  allow  target=backup
 
