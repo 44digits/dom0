@@ -2,52 +2,92 @@
 #
 # scanBro
 #
-# Date: 2026.12.27
+# scan documents to pdf files in the current folder
+#
+# Date: 2026.12.28
 #
 
-declare -r TMPDIR=`pwd`
 declare -r DEVICEID=$(scanimage -L \
     | grep brother4 \
+    | head -n 1 \
     | cut -d ' ' -f 2 \
-    | tr -d "\`\'")
+    | tr -d "\`'")
 declare -r SCANFORMAT="scan%03d.pnm"
+declare WORKDIR
 declare FILENAME
 declare PAPERSIZE
 declare IMAGETYPE
 declare EDITIMAGE
-declare IMAGE_DIM
+declare -a IMAGE_DIM
 declare RESIZE_DIM
 declare SANETYPE
 declare IMAGEMAGICKTYPE
-declare F
 
+
+function convert_pages () {
+    # convert each scanned page in WORKDIR to a pdf, then combine them
+    # returns non-zero if any step fails
+    declare _F
+
+    for _F in "$WORKDIR"/*.pnm; do
+        /usr/bin/convert "$_F" \
+            -type "$IMAGEMAGICKTYPE" \
+            -density 200 \
+            -gamma .4 \
+            -deskew 80% \
+            -resample 200x200 \
+            -resize "$RESIZE_DIM" \
+            "$_F.jpg" || return 1
+
+        if [[ "$EDITIMAGE" == "y" ]]; then
+            /usr/bin/gimp "$_F.jpg"
+        fi
+
+        /usr/bin/convert "$_F.jpg" \
+            -contrast \
+            -unsharp 50 \
+            -compress JPEG \
+            -quality 75 \
+            "$_F.pdf" || return 1
+    done
+
+    pdftk "$WORKDIR"/*.pnm.pdf cat output "$FILENAME.pdf"
+}
+
+
+
+if [[ -z "$DEVICEID" ]]; then
+    echo "ERROR: no Brother scanner found" >&2
+    read -r -p "Press Enter to exit"
+    exit 1
+fi
 echo "Device: $DEVICEID"
 
 
-while [ 1 ]; do
+while true; do
     echo -e "\n-----------------------\nReady to scan"
-    echo -en "---File name: "
-    read FILENAME
-    if [ ${#FILENAME} -eq 0 ]; then
-        exit 0;
+    read -r -p "---File name: " FILENAME
+    if [[ -z "$FILENAME" ]]; then
+        exit 0
+    fi
+    if [[ -e "$FILENAME.pdf" ]]; then
+        echo "ERROR: $FILENAME.pdf already exists, choose another name"
+        continue
     fi
 
-    echo -en "---Letter/Legal (L/g):"
-    read PAPERSIZE
-    echo -en "---Colour/Grey (C/g):"
-    read IMAGETYPE
-    echo -en "---Edit image (y/N):"
-    read EDITIMAGE
+    read -r -p "---Letter/Legal (L/g):" PAPERSIZE
+    read -r -p "---Colour/Grey (C/g):" IMAGETYPE
+    read -r -p "---Edit image (y/N):" EDITIMAGE
 
-    if [ "$PAPERSIZE" = "g" ]; then
-        IMAGE_DIM="-x 216 -y 356"
+    if [[ "$PAPERSIZE" == "g" ]]; then
+        IMAGE_DIM=(-x 216 -y 356)
         RESIZE_DIM="1700x2800!"
     else
-        IMAGE_DIM="-x 216 -y 279"
+        IMAGE_DIM=(-x 216 -y 279)
         RESIZE_DIM="1700x2200!"
     fi
 
-    if [ "$IMAGETYPE" = "g" ]; then
+    if [[ "$IMAGETYPE" == "g" ]]; then
         SANETYPE=Gray
         IMAGEMAGICKTYPE=Grayscale
     else
@@ -55,36 +95,30 @@ while [ 1 ]; do
         IMAGEMAGICKTYPE=Optimize
     fi
 
+    # in the current folder, not /tmp, so kept scans survive a reboot
+    if ! WORKDIR=$(mktemp -d "$PWD/scanBro.XXXXXX"); then
+        echo "ERROR: unable to create a work folder in $PWD"
+        continue
+    fi
+
+    # the exit status is not used: an empty document feeder, the normal end
+    # of a batch, can be reported as an error
     /usr/bin/scanimage -p -d \
         "$DEVICEID" \
-        $IMAGE_DIM \
+        "${IMAGE_DIM[@]}" \
         --resolution 200 \
-        --batch=$SCANFORMAT
+        --batch="$WORKDIR/$SCANFORMAT"
 
-    for F in $(ls *.pnm); do
-        /usr/bin/convert $F \
-            -type $IMAGEMAGICKTYPE \
-            -density 200 \
-            -gamma .4 \
-            -deskew 80% \
-            -resample 200x200 \
-            -resize $RESIZE_DIM \
-            "$TMPDIR/$F.jpg"
+    if ! compgen -G "$WORKDIR/*.pnm" >/dev/null; then
+        echo "ERROR: nothing was scanned"
+        rm -rf -- "$WORKDIR"
+        continue
+    fi
 
-        if [ "$EDITIMAGE" = "y" ]; then
-            /usr/bin/gimp "$TMPDIR/$F.jpg"
-        fi
-
-        /usr/bin/convert "$TMPDIR/$F.jpg" \
-            -contrast \
-            -unsharp 50 \
-            -compress JPEG \
-            -quality 75 \
-            "$TMPDIR/$F.pdf"
-    done
-
-    pdftk *pnm.pdf cat output "$FILENAME.pdf"
-
-    rm $TMPDIR/*pnm*
+    if convert_pages; then
+        echo "Saved: $FILENAME.pdf"
+        rm -rf -- "$WORKDIR"
+    else
+        echo "ERROR: $FILENAME.pdf was not created, scans are kept in $WORKDIR"
+    fi
 done
-

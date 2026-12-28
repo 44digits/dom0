@@ -2,19 +2,25 @@
 #
 # printBro
 #
-# Date: 2026.12.27
+# Date: 2026.12.28
 #
 
 declare F
+declare STATUS=0
 
-echo "Printme:"
-
-if [ $# -eq 0 ] ; then 
-    echo "ERROR: no files!"
-else
-    for F in "$@"; do
-        echo " - printing - $F"
-        lp -d MFCL2710DW -o PageSize=Letter $F
-    done
+if [[ $# -eq 0 ]]; then
+    echo "ERROR: no files!" >&2
+    echo "Usage: printBro file ..." >&2
+    exit 1
 fi
 
+echo "Printme:"
+for F in "$@"; do
+    echo " - printing - $F"
+    if ! lp -d MFCL2710DW -o PageSize=Letter -- "$F"; then
+        echo "ERROR: not printed - $F" >&2
+        STATUS=1
+    fi
+done
+
+exit "$STATUS"

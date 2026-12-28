@@ -2,43 +2,65 @@
 #
 # appendPDF
 #
-# Date: 2026.12.27
+# append B.pdf to A.pdf, show the result, then replace B.pdf with it
+# the originals go to the trash
 #
-
-declare -r _TRASH="gio trash"
-
+# Date: 2026.12.28
+#
 
 function print_usage () {
     echo "Usage:"
     echo "appendPDF A.pdf B.pdf"
-    echo "  appends A.pdf and B.pdf, with the name _B.pdf"
+    echo "  writes A.pdf followed by B.pdf to B.pdf"
+    echo "  the original A.pdf and B.pdf are moved to the trash"
+}
+
+
+
+function die () {
+    echo "ERROR: $*" >&2
+    exit 1
 }
 
 
 
 function main () {
-    declare -r _NEWPDF="$1"
-    declare -r _OLDPDF="$2"
-
-    if [[ -z "$_NEWPDF" || -z "$_OLDPDF" ]]; then
-        print_usage 
+    if [[ $# -ne 2 ]]; then
+        print_usage >&2
         exit 1
     fi
-    
-    declare -r _COMBINEDPDF="_$2"
+
+    declare -r _FIRSTPDF="$1"
+    declare -r _SECONDPDF="$2"
+    declare _WORKDIR
+
+    [[ -f "$_FIRSTPDF" ]] || die "no such file: $_FIRSTPDF"
+    [[ -f "$_SECONDPDF" ]] || die "no such file: $_SECONDPDF"
+    [[ "$_FIRSTPDF" -ef "$_SECONDPDF" ]] && die "both names are the same file"
+
+    # same folder as B.pdf, so the final mv is a plain rename
+    _WORKDIR=$(mktemp -d "$(dirname -- "$_SECONDPDF")/appendPDF.XXXXXX") \
+        || die "unable to create a work folder"
+    declare -r _COMBINEDPDF="$_WORKDIR/combined.pdf"
+
     echo "Append PDF"
-    pdftk "$1" "$2" cat output "$_COMBINEDPDF"
-    if [[ "$?" -ne 0 ]]; then exit $? ; fi
+    if ! pdftk "$_FIRSTPDF" "$_SECONDPDF" cat output "$_COMBINEDPDF"; then
+        rm -rf -- "$_WORKDIR"
+        die "pdftk failed, originals unchanged"
+    fi
 
     evince "$_COMBINEDPDF"
 
-    $_TRASH "$1" "$2"
-    mv "$_COMBINEDPDF" "$2"
+    # B.pdf is only replaced once the original is safely in the trash
+    gio trash -- "$_SECONDPDF" \
+        || die "unable to trash $_SECONDPDF, result is in $_COMBINEDPDF"
+    mv -n -- "$_COMBINEDPDF" "$_SECONDPDF" && [[ ! -e "$_COMBINEDPDF" ]] \
+        || die "unable to write $_SECONDPDF, result is in $_COMBINEDPDF"
+    rmdir -- "$_WORKDIR"
+    gio trash -- "$_FIRSTPDF" \
+        || die "$_SECONDPDF is done, but unable to trash $_FIRSTPDF"
 
     echo "... done"
 }
 
-main "$1" "$2"
-
-
-
+main "$@"

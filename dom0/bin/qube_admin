@@ -4,7 +4,7 @@
 #
 # automate the creation and updating of qubes
 #
-# Date: 2026.12.27
+# Date: 2026.12.28
 # Author: Andrew Ross
 #
 
@@ -566,16 +566,6 @@ function build_dev_appvm () {
             "root" \
             "$_UTILITYDIR/$_F" \
             "/usr/local/bin/$_F"
-    done
-    for _F in \
-        python3_install \
-        go_install; 
-    do
-        qube_copy_file \
-            $_VM \
-            "user" \
-            "$_CONFIGDIR/$_F" \
-            "/home/user/$_F"
     done
 
     _LINES=$(cat <<EOF

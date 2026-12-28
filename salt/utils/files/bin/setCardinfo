@@ -1,0 +1,30 @@
+#!/bin/bash
+#
+# setCardinfo
+#
+# store a card number and expiry date in a file's Subject metadata
+# the security code is deliberately not stored
+#
+# Date: 2026.12.28
+#
+
+declare CARDNUMBER
+declare EXPDATE
+
+if [[ $# -ne 1 || ! -f "$1" ]]; then
+    echo "Usage: setCardinfo file" >&2
+    exit 1
+fi
+
+read -r -s -p "Enter card # (hidden): " CARDNUMBER
+echo
+read -r -p "Enter expiry date: " EXPDATE
+
+if [[ -z "$CARDNUMBER" || -z "$EXPDATE" ]]; then
+    echo "ERROR: card number and expiry date are both needed" >&2
+    exit 1
+fi
+
+echo "Updating: $1 (card ending ${CARDNUMBER: -4})"
+# passed on stdin so the number doesn't show in the process list
+echo "-Subject=$CARDNUMBER $EXPDATE" | exiftool -@ - "$1"

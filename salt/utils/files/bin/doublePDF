@@ -1,13 +1,21 @@
 #!/bin/bash
 #
-# combine_doublesided
+# doublePDF
 #
 # collate two pdf documents where the second is in reverse order
 # occurs when scanning multi-page documents with doc feeder
 #
-# Date: 2026.12.27
+# Date: 2026.12.28
+#
 
-declare -r _OUTPUTFILENAME="$(basename -s .pdf $1)_$(basename -s .pdf $2).pdf"
-pdftk A=$1 B=$2 shuffle A Bend-1 output $_OUTPUTFILENAME
+if [[ $# -ne 2 ]]; then
+    echo "Usage: doublePDF fronts.pdf backs.pdf" >&2
+    echo "  writes fronts_backs.pdf in the current folder" >&2
+    exit 1
+fi
 
+declare -r _FRONTS="$1"
+declare -r _BACKS="$2"
+declare -r _OUTPUTFILENAME="$(basename -s .pdf -- "$_FRONTS")_$(basename -s .pdf -- "$_BACKS").pdf"
 
+pdftk A="$_FRONTS" B="$_BACKS" shuffle A Bend-1 output "$_OUTPUTFILENAME"

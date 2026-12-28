@@ -2,54 +2,75 @@
 #
 # img2pdf
 #
-# Date: 2026.12.27
+# convert an image to a pdf at the given resolution, keeping its printed size
+#
+# Date: 2026.12.28
 #
 
-if [ $# -ne 2 ];  then
+function die () {
+    echo "ERROR: $*" >&2
+    exit 1
+}
+
+
+if [[ $# -ne 2 ]]; then
     echo
     echo "Usage: img2pdf outputResolution fileName"
-    echo "   eg: img2pdf 150 bingo.png"
+    echo "   eg: img2pdf 150 bingo.png   (writes bingo.pdf)"
     echo
     exit 1
-fi 
+fi
 
-declare -r OUTPUTRESOLUTION=$1
-declare -r INPUTFILENAME=$2
-declare -r OUTPUTFILENAME="$INPUTFILENAME.pdf"
+declare -r OUTPUTRESOLUTION="$1"
+declare -r INPUTFILENAME="$2"
+declare -r INPUTBASENAME="$(basename -- "$INPUTFILENAME")"
+declare -r OUTPUTFILENAME="$(dirname -- "$INPUTFILENAME")/${INPUTBASENAME%.*}.pdf"
+declare IMAGEDATA
+declare INPUTRESOLUTION
+declare UNITS
+declare GEOMETRY
 
-declare -r IMAGEDATA=`identify -verbose $INPUTFILENAME | awk 'BEGIN { FS=": " }; /Resolution|Units|Page geometry/ { print $2 }'`
+[[ "$OUTPUTRESOLUTION" =~ ^[1-9][0-9]*$ ]] || die "resolution must be a whole number: $OUTPUTRESOLUTION"
+[[ -f "$INPUTFILENAME" ]] || die "no such file: $INPUTFILENAME"
+[[ -e "$OUTPUTFILENAME" ]] && die "already exists: $OUTPUTFILENAME"
+
 # For example 118.11x118.11 PixelsPerCentimeter 3766x2163+0+0
 # collect all data at once since 'identify' takes time to run
+IMAGEDATA=$(set -o pipefail
+    identify -verbose "$INPUTFILENAME" \
+        | awk -F ': ' '/^ *(Resolution|Units|Page geometry): / { print $2 }' \
+        | tr '\n' ' ') || die "unable to read image: $INPUTFILENAME"
+read -r INPUTRESOLUTION UNITS GEOMETRY _ <<< "$IMAGEDATA"
 
-# echo "IMAGEDATA: $IMAGEDATA"
-
-declare INPUTRESOLUTION=`echo $IMAGEDATA | awk '{print $1}' | awk 'BEGIN { FS="x" };{ print $1 }'`
-declare -r UNITS=`echo $IMAGEDATA | awk '{print $2}'`
-declare -r INPUTGEOMETRYX=`echo $IMAGEDATA | awk '{print $3}' | awk 'BEGIN { FS="[x+]" };{ print $1 }'`
-declare -r INPUTGEOMETRYY=`echo $IMAGEDATA | awk '{print $3}' | awk 'BEGIN { FS="[x+]" };{ print $2 }'`
-
-# echo "$INPUTRESOLUTION : $UNITS : $INPUTGEOMETRYX : $INPUTGEOMETRYY"
+INPUTRESOLUTION="${INPUTRESOLUTION%%x*}"
+GEOMETRY="${GEOMETRY%%+*}"
+declare -r INPUTGEOMETRYX="${GEOMETRY%x*}"
+declare -r INPUTGEOMETRYY="${GEOMETRY#*x}"
 
 case "$UNITS" in
     PixelsPerCentimeter)
-        INPUTRESOLUTION=`echo "$INPUTRESOLUTION * 2.54" | bc`
+        INPUTRESOLUTION=$(echo "$INPUTRESOLUTION * 2.54" | bc)
         ;;
     PixelsPerInch)
         # leave in inches
         ;;
     *)
-        echo "Unknown units: $UNITS"
-        exit 1
+        die "image has no usable resolution (found: ${IMAGEDATA:-nothing})"
         ;;
 esac
 
-declare -r OUTPUTGEOMETRYX=`echo "$INPUTGEOMETRYX * $OUTPUTRESOLUTION / $INPUTRESOLUTION" | bc`
-declare -r OUTPUTGEOMETRYY=`echo "$INPUTGEOMETRYY * $OUTPUTRESOLUTION / $INPUTRESOLUTION" | bc`
-declare -r OUTPUTPAGE=$OUTPUTGEOMETRYX"x"$OUTPUTGEOMETRYY
+declare -r OUTPUTGEOMETRYX=$(echo "$INPUTGEOMETRYX * $OUTPUTRESOLUTION / $INPUTRESOLUTION" | bc)
+declare -r OUTPUTGEOMETRYY=$(echo "$INPUTGEOMETRYY * $OUTPUTRESOLUTION / $INPUTRESOLUTION" | bc)
+declare -r OUTPUTPAGE="${OUTPUTGEOMETRYX}x${OUTPUTGEOMETRYY}"
 
-# echo "OUTPUTGEOMETRYX: $OUTPUTGEOMETRYX , OUTPUTGEOMETRYY: $OUTPUTGEOMETRYY"
-echo "convert $INPUTFILENAME -units PixelsPerInch -density $OUTPUTRESOLUTION -page $OUTPUTPAGE -compress JPEG -quality 75 $OUTPUTFILENAME"
-convert $INPUTFILENAME -resize $OUTPUTPAGE -units PixelsPerInch -density $OUTPUTRESOLUTION -page $OUTPUTPAGE -compress JPEG -quality 75 $OUTPUTFILENAME
+[[ "$OUTPUTPAGE" =~ ^[1-9][0-9]*x[1-9][0-9]*$ ]] || die "unable to work out the page size: $OUTPUTPAGE"
 
-
-
+echo "$INPUTFILENAME -> $OUTPUTFILENAME ($OUTPUTPAGE at $OUTPUTRESOLUTION dpi)"
+convert "$INPUTFILENAME" \
+    -resize "$OUTPUTPAGE" \
+    -units PixelsPerInch \
+    -density "$OUTPUTRESOLUTION" \
+    -page "$OUTPUTPAGE" \
+    -compress JPEG \
+    -quality 75 \
+    "$OUTPUTFILENAME"

@@ -2,24 +2,27 @@
 #
 # browserLaunch
 #
-# Date: 2026.12.27
+# Date: 2026.12.28
 #
 
-declare -r _RESPONSE=$(zenity \
+declare _RESPONSE
+
+# assigned apart from declare, which would hide zenity's exit status
+_RESPONSE=$(zenity \
     --forms \
     --title="Browser launch" \
     --text="Browser launch" \
     --add-combo="Type:" --combo-values="search|url" \
-    --add-entry="")
+    --add-entry="") || exit 1
 
-[ $? -ne 0 ] && exit 1
+# split at the first | only, the text can contain more
+declare -r _BROWSERTYPE="${_RESPONSE%%|*}"
+declare -r _TEXT="${_RESPONSE#*|}"
 
-declare -r _BROWSERTYPE=$(echo "$_RESPONSE" | cut -d'|' -f1)
-declare -r _TEXT=$(echo "$_RESPONSE" | cut -d'|' -f2)
-
-if [ "$_BROWSERTYPE" = "search" ]; then
+if [[ -z "$_TEXT" ]]; then
+    exec firefox
+elif [[ "$_BROWSERTYPE" == "search" ]]; then
     exec firefox --search "$_TEXT"
 else
     exec firefox "$_TEXT"
 fi
-

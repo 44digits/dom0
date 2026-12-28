@@ -1,34 +1,24 @@
-#!/usr/bin/python
+#!/usr/bin/python3
+#
+# randomChars.py [punctuation]
+#
+# print rows of random characters, suitable for passwords
+# the optional argument replaces the default set of punctuation
 
-import sys
+import secrets
 import string
-import random
+import sys
 
-print "randomChars.py"
-print "123456789-123456789-123456789-123456789-123456789-"
-rows = 10
-line_length = 80
-#if len(sys.argv) >= 2:
-#    rows = int(sys.argv[1])
-#if len(sys.argv) >= 3:
-#    line_length = int(sys.argv[2])
+ROWS = 10
+LINE_LENGTH = 80
 
-if len(sys.argv) >= 2:
-    punctuation = sys.argv[1]
-else:
-    punctuation = string.punctuation
+punctuation = sys.argv[1] if len(sys.argv) >= 2 else string.punctuation
 
-chars = ""
-chars += string.ascii_letters *5 
-chars += string.digits *5
-chars += punctuation
+# letters and digits are repeated so punctuation doesn't dominate
+chars = (string.ascii_letters + string.digits) * 5 + punctuation
 
-#while True:
-for x in range(rows):
-    out_str = ""
-    for x in xrange(line_length):
-        out_str += chars[random.randint(0, len(chars) - 1)]
-    print out_str
-
-print
-
+print("randomChars.py")
+print("123456789-" * 5)
+for _ in range(ROWS):
+    print("".join(secrets.choice(chars) for _ in range(LINE_LENGTH)))
+print()
