@@ -59,8 +59,17 @@ bash ~/sync-from-dev --all && rm ~/sync-from-dev
 ~/dom0/bootstrap/install
 ```
 
+Then let qubes connect to the `backup` and `printer` qubes, which `qube_backup`,
+`qube_restore` and `printerConnect` need. It adds the rules to
+`/etc/qubes/policy.d/30-user-networking.policy`:
+
+```bash
+~/dom0/bootstrap/dom0-setup
+```
+
 After that, `~/dom0/bootstrap/sync-from-dev` picks up the day's changes, and
-`install` refreshes `/srv/user_salt`.
+`install` refreshes `/srv/user_salt`. Run `dom0-setup` again only when it has
+changed; it adds only the rules that are missing.
 
 The formulas clone the base templates `debian-13-xfce` and `fedora-43-xfce`,
 so both must be installed first.
