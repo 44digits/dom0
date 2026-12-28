@@ -25,6 +25,9 @@ pref("network.trr.mode", 5);
 pref("startup.homepage_welcome_url", "");
 pref("browser.newtabpage.enabled", false);
 
+// No VPN button on the toolbar: turns off the built-in VPN feature
+pref("browser.ipProtection.enabled", false);
+
 // Studies, experiments and the surveys that come with them
 pref("app.normandy.enabled", false);
 pref("app.shield.optoutstudies.enabled", false);
