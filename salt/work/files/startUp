@@ -1,0 +1,29 @@
+#!/bin/bash
+#
+# startUp — run in the work qube.
+#
+# Starts Claude Desktop, WorkFlowy and Workflowy MCP, which are installed in
+# the work template (see salt/work/template.sls). They keep running after the
+# terminal is closed. Each one's output goes to /tmp/startUp-<command>.log.
+#
+# Usage: startUp
+#
+# Date: 2026.12.27
+#
+set -euo pipefail
+
+declare -ra APPS=(claude-desktop workflowy workflowy-mcp)
+declare MISSING=0
+declare APP
+
+for APP in "${APPS[@]}"; do
+    if ! command -v "$APP" >/dev/null; then
+        echo "$APP: not installed in the template" >&2
+        MISSING=1
+        continue
+    fi
+    setsid "$APP" </dev/null >"/tmp/startUp-$APP.log" 2>&1 &
+    echo "$APP: started"
+done
+
+exit "$MISSING"

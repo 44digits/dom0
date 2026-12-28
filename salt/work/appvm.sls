@@ -4,6 +4,8 @@
 # Shows the git branch in the bash prompt, and installs the VM utilities
 # listed in work.utils from salt/utils/files/bin into /usr/local/bin, which
 # is persistent in an AppVM. The packages they use are in the template.
+# startUp, which starts Claude Desktop, WorkFlowy and Workflowy MCP, goes there
+# too.
 
 include:
   - git
@@ -16,3 +18,10 @@ include:
     - group: root
     - mode: '0755'
 {% endfor %}
+
+/usr/local/bin/startUp:
+  file.managed:
+    - source: salt://work/files/startUp
+    - user: root
+    - group: root
+    - mode: '0755'

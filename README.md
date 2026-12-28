@@ -248,6 +248,7 @@ sudo qubes-vm-update --targets=debian-13-xfce-ansible
 Template `debian-13-xfce-work`, AppVM `work`. The AppVM gets the git prompt and
 the VM utilities `appendPDF`, `doublePDF`, `img2pdf` and `printerConnect` in
 `/usr/local/bin`; the list is `utils` in `salt/work/settings.jinja`.
+`startUp`, also there, starts Claude Desktop, WorkFlowy and Workflowy MCP.
 
 **Create**
 
