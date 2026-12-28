@@ -10,6 +10,10 @@
 #   ~/backups/             destination for the localhub backup-pull.yml playbook
 # ~/bin/firstRun is kept up to date from this repo; run it once to finish the
 # setup (it brings in the localhub repo, copies the SSH key to the hosts, ...).
+# Also includes the shared user setup (see userconfig).
+
+include:
+  - userconfig
 
 {{ home }}/.ssh:
   file.directory:

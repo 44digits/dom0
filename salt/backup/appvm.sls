@@ -6,10 +6,10 @@
 # an AppVM. Other files already in ~/bin are left alone. The scripts are only
 # installed, never run. The rclone remotes (BB01: and S3: in
 # ~/.config/rclone/rclone.conf) hold credentials and are set up by hand.
-# Also shows the git branch in the bash prompt.
+# Also includes the shared user setup (see userconfig).
 
 include:
-  - git
+  - userconfig
 
 backup-bin:
   file.recurse:

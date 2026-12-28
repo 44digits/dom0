@@ -2,11 +2,11 @@
 {% set user = 'user' %}
 {% set prompt = '/usr/share/git-core/contrib/completion/git-prompt.sh' if grains['os_family'] == 'RedHat'
                 else '/usr/lib/git-core/git-sh-prompt' %}
-# git — runs in an AppVM whose template has git installed.
+# git — runs in an AppVM; does nothing visible if git is not installed.
 #
 # Not a qube of its own: sets a coloured bash prompt that shows the git branch,
-# with * for unstaged and + for staged changes. Include it from the state of each qube
-# that wants it (see gis.desktop). Works in Debian and Fedora qubes, with the
+# with * for unstaged and + for staged changes. Included from the
+# shared user setup (see userconfig). Works in Debian and Fedora qubes, with the
 # prompt script that comes with their git package.
 #
 # Only the marked block in ~/.bashrc is managed: edit it here, not in the

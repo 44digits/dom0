@@ -18,9 +18,11 @@
 # into gis-desktop:~/.pgpass as
 #   localhost:{{ gis.pg_port }}:{{ gis.db_name }}:{{ gis.db_user }}:<password>
 # (chmod 600).
+#
+# Also includes the shared user setup (see userconfig).
 
 include:
-  - dotfiles.vim
+  - userconfig
 
 /rw/config/qubes-bind-dirs.d/50_gis.conf:
   file.managed:
