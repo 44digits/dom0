@@ -31,11 +31,11 @@ work from PATH or through a symlink.
 | `localhub` | dom0, debian-13-xfce-ansible, ansible-ctl (`localhub.top`) | Creates the ansible-ctl qube for the localhub Ansible project: template packages, firewall, SSH key, Vault password, `~/bin/firstRun` setup script |
 | `gis` | dom0, debian-13-xfce-gis, gis-desktop, gis-server (`gis.top`) | Creates the GIS template (QGIS, GDAL, Docker, PostgreSQL/PostGIS, Python 3, uv, gvim, nemo) and two qubes: gis-server runs PostgreSQL with a `gis` PostGIS database, gis-desktop reaches it at `localhost:5432` over qrexec; both get the shared `userconfig` setup. Replaces `dom0/bin/qube_make_gis` |
 | `work` | dom0, debian-13-xfce-work, work (`work.top`) | Creates the work template (the `[plus]` package list from `qube_admin`: office, graphics, LaTeX, media tools; nemo actions; Claude Desktop from Anthropic's apt repo; a pinned WorkFlowy `.deb` and Workflowy MCP AppImage) and the work qube on it: green, 6 vCPUs, 6000 MB max memory, 40 GB private storage, network through sys-firewall |
-| `trusted` | dom0, debian-13-xfce-trusted (`trusted.top`) | Creates the trusted template, for offline and sensitive qubes: the `[min]` package list from `qube_admin` (gnucash, pass, otpclient, gocryptfs, split GPG, PDF tools) and the nemo actions. No AppVM of its own |
+| `trusted` | dom0, debian-13-xfce-trusted, email, fin, gpg (`trusted.top`) | Creates the trusted template, for sensitive qubes: the `[min]` package list from `qube_admin` (gnucash, pass, otpclient, gocryptfs, split GPG, PDF tools), gvim and the nemo actions. Creates three qubes on it: `email` (blue, network through sys-firewall), `fin` and `gpg` (purple, no network), each with its own list of VM utilities |
 | `disp` | dom0, fedora-43-xfce-disp, fedora-disp (`disp.top`) | Creates the Fedora template and the disposable template `fedora-disp` used for browsing: red, 2 vCPUs, 4000 MB max memory, network through sys-firewall. Firefox comes from `firefox`; `browserLaunch` is added with an app menu entry, and can start Firefox without extensions for banking |
 | `firefox` | Templates (via `disp`, `work`) | Not a qube: Firefox defaults (privacy, no telemetry or AI features except translation, blank home page and tabs, Google search) and the uBlock Origin, Privacy Badger and Print Edit WE extensions. Makes Firefox the default browser in Debian templates. Works in Debian and Fedora |
 | `firefox.clean` | Disposable templates (via `disp`) | Not a qube: installs the policies `browserLaunch` uses to start Firefox without extensions in a new disposable |
-| `userconfig` | AppVMs (via `backup`, `gis`, `localhub`, `work`) | Shared state, not a qube: the user setup every AppVM gets. Includes `dotfiles.vim` and `git`, and adds `alias rm='rm -i'` through a marked block in `~/.bashrc`. Include it from the AppVM state of each new qube |
+| `userconfig` | AppVMs (via `backup`, `gis`, `localhub`, `trusted`, `work`) | Shared state, not a qube: the user setup every AppVM gets. Includes `dotfiles.vim` and `git`, and adds `alias rm='rm -i'` through a marked block in `~/.bashrc`. Include it from the AppVM state of each new qube |
 | `dotfiles.vim` | AppVMs (via `userconfig`) | Shared state, not a qube: installs `~/.vimrc` and `~/.gvimrc` |
 | `dotfiles.tmux` | AppVMs with tmux (not included anywhere yet) | Shared state, not a qube: installs `~/.tmux.conf`. `_screenrc` is kept in `salt/dotfiles/files/` but no state uses it yet |
 | `git` | AppVMs (via `userconfig`); no effect without git | Shared state, not a qube: shows the git branch and changes in the bash prompt, through a marked block in `~/.bashrc` |
@@ -85,8 +85,8 @@ only the qubes they name.
 
 ### Create all templates and AppVMs
 
-If a `work` or `fedora-disp` qube already exists, shut it down first: it is kept,
-with its data, and moved to the new template.
+If a `work`, `fedora-disp`, `email`, `fin` or `gpg` qube already exists, shut it
+down first: it is kept, with its data, and moved to the new template.
 
 Enable every formula, then create the templates and qubes from dom0:
 
@@ -111,7 +111,7 @@ Apply dom0 again to fill in gis-desktop's app menu, then set up the AppVMs:
 
 ```bash
 sudo qubesctl state.apply
-sudo qubesctl --skip-dom0 --targets=backup,fedora-disp,gis-desktop,gis-server,ansible-ctl,work state.apply
+sudo qubesctl --skip-dom0 --targets=backup,fedora-disp,gis-desktop,gis-server,ansible-ctl,email,fin,gpg,work state.apply
 ```
 
 Shut down `fedora-disp`, so new disposables get the result:
@@ -144,7 +144,7 @@ Apply them to dom0, the templates and the AppVMs:
 ```bash
 sudo qubesctl state.apply
 sudo qubesctl --skip-dom0 --targets=fedora-43-xfce-backup,fedora-43-xfce-disp,debian-13-xfce-gis,debian-13-xfce-ansible,debian-13-xfce-trusted,debian-13-xfce-work state.apply
-sudo qubesctl --skip-dom0 --targets=backup,fedora-disp,gis-desktop,gis-server,ansible-ctl,work state.apply
+sudo qubesctl --skip-dom0 --targets=backup,fedora-disp,gis-desktop,gis-server,ansible-ctl,email,fin,gpg,work state.apply
 ```
 
 The formulas install missing packages but do not upgrade installed ones. To
@@ -321,19 +321,34 @@ sudo qubes-vm-update --targets=debian-13-xfce-ansible
 
 ### trusted
 
-Template `debian-13-xfce-trusted`, no AppVM. The packages are the `[min]` list
-from `qube_admin`; change them in `salt/trusted/settings.jinja`.
+Template `debian-13-xfce-trusted`, AppVMs `email`, `fin` and `gpg`. The packages
+are the `[min]` list from `qube_admin`, plus gvim and what `img2pdf` needs. All
+three qubes get the shared `userconfig` setup, nemo in the app menu, and these
+utilities in `/usr/local/bin`:
+
+| Qube | Network | Utilities |
+| --- | --- | --- |
+| `email` | sys-firewall | `appendPDF`, `doublePDF`, `img2pdf` |
+| `fin` | none | `appendPDF`, `doublePDF`, `img2pdf`, `setCardinfo`, `randomChars.py` |
+| `gpg` | none | `appendPDF`, `doublePDF`, `img2pdf` |
+
+Change any of this in `salt/trusted/settings.jinja`.
 
 **Create**
+
+If `email`, `fin` or `gpg` already exists, back it up and shut it down first: it is
+kept, with its data, and moved to this template. Its `~/.vimrc` and `~/.gvimrc`
+are replaced.
 
 ```bash
 sudo qubesctl top.enable trusted
 sudo qubesctl state.apply
 sudo qubesctl --skip-dom0 --targets=debian-13-xfce-trusted state.apply
 qvm-shutdown --wait debian-13-xfce-trusted
+sudo qubesctl --skip-dom0 --targets=email,fin,gpg state.apply
 ```
 
-To move an existing qube to it, shut the qube down, then in dom0:
+To move another existing qube to the template, shut the qube down, then in dom0:
 
 ```bash
 qvm-prefs <qube> template debian-13-xfce-trusted
@@ -344,6 +359,7 @@ qvm-prefs <qube> template debian-13-xfce-trusted
 ```bash
 sudo qubesctl state.apply
 sudo qubesctl --skip-dom0 --targets=debian-13-xfce-trusted state.apply
+sudo qubesctl --skip-dom0 --targets=email,fin,gpg state.apply
 sudo qubes-vm-update --targets=debian-13-xfce-trusted
 ```
 

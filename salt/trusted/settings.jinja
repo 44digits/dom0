@@ -1,18 +1,54 @@
 {#
-  Settings for the trusted formula: one Debian template for offline and
-  sensitive qubes (files, finance, gpg, ...). It has no AppVM of its own.
+  Settings for the trusted formula: one Debian template for sensitive qubes,
+  and the AppVMs built on it: email, fin and gpg.
   Imported by every trusted/*.sls file.
 #}
 {% set trusted = {
     'base_template': 'debian-13-xfce',
     'template': 'debian-13-xfce-trusted',
+    'qrexec_timeout': 200,
+    'appvms': {
+        'email': {
+            'label': 'blue',
+            'netvm': 'sys-firewall',
+            'memory': 600,
+            'maxmem': 2000,
+            'vcpus': 2,
+            'private_size': 16106127360,
+            'menu': ['nemo.desktop'],
+            'utils': ['appendPDF', 'doublePDF', 'img2pdf'],
+        },
+        'fin': {
+            'label': 'purple',
+            'netvm': '',
+            'memory': 400,
+            'maxmem': 1024,
+            'vcpus': 1,
+            'private_size': 0,
+            'menu': ['nemo.desktop'],
+            'utils': ['appendPDF', 'doublePDF', 'img2pdf', 'setCardinfo',
+                      'randomChars.py'],
+        },
+        'gpg': {
+            'label': 'purple',
+            'netvm': '',
+            'memory': 400,
+            'maxmem': 800,
+            'vcpus': 1,
+            'private_size': 0,
+            'menu': ['nemo.desktop'],
+            'utils': ['appendPDF', 'doublePDF', 'img2pdf'],
+        },
+    },
     'packages': [
+        'bc',
         'eog',
         'evince',
         'libimage-exiftool-perl',
         'gnucash',
         'gocryptfs',
         'gpg',
+        'imagemagick',
         'libdbd-sqlite3',
         'nautilus',
         'nemo',
@@ -23,10 +59,19 @@
         'qubes-gpg-split',
         'rsync',
         'scrypt',
+        'vim-gtk3',
     ],
 } %}
 {#
   packages: the [min] list in dom0/bin/qube_admin, with two virtual names
   replaced by the Debian 13 packages that provide them: exiftool is
-  libimage-exiftool-perl, pdftk is pdftk-java.
+  libimage-exiftool-perl, pdftk is pdftk-java. bc and imagemagick are added
+  for img2pdf, and vim-gtk3 for the vim config.
+  appvms: labels, memory, vCPUs and network are those in qube_admin.
+  netvm: '' means no network.
+  memory and maxmem are in MB. private_size is in bytes (15 GiB) and only ever
+  grows; 0 leaves the volume at its current or default size.
+  menu: .desktop files added to the qube's app menu, next to the ones already
+  there.
+  utils: scripts from salt/utils/files/bin to install in the AppVM.
 #}
