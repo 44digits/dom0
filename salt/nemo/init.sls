@@ -1,10 +1,13 @@
+{# Debian's /usr/bin link to glib-compile-schemas is not in every template. #}
+{% set compile_schemas = '/usr/bin/glib-compile-schemas' if grains['os_family'] == 'RedHat'
+                         else '/usr/lib/x86_64-linux-gnu/glib-2.0/glib-compile-schemas' %}
 # nemo — runs in a template that has nemo installed.
 #
 # Not a qube of its own: adds "Copy to VM" and "Move to VM" to nemo's
 # right-click menu, makes list view nemo's default and opens nemo instead of
 # thunar with Ctrl+Alt+F. /usr and /etc are inherited from the template, so
-# every AppVM on it gets them. Include it from the template state that installs nemo
-# (see gis.template).
+# every AppVM on it gets them. Works in Debian and Fedora templates. Include it
+# from the template state that installs nemo (see gis.template).
 
 {% for action in ['copy_to_vm', 'move_to_vm'] %}
 /usr/share/nemo/actions/{{ action }}.nemo_action:
@@ -18,7 +21,6 @@
 
 # List view by default; a view chosen in nemo's own preferences still wins.
 # If nemo is not installed yet, its package recompiles the schemas later.
-# The /usr/bin link to glib-compile-schemas is not in every template.
 /usr/share/glib-2.0/schemas/30_nemo.gschema.override:
   file.managed:
     - source: salt://nemo/files/30_nemo.gschema.override
@@ -28,7 +30,7 @@
 
 nemo-compile-schemas:
   cmd.run:
-    - name: /usr/lib/x86_64-linux-gnu/glib-2.0/glib-compile-schemas /usr/share/glib-2.0/schemas
+    - name: {{ compile_schemas }} /usr/share/glib-2.0/schemas
     - onchanges:
       - file: /usr/share/glib-2.0/schemas/30_nemo.gschema.override
 
