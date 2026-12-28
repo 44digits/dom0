@@ -13,8 +13,6 @@ dom0 at `~/dom0`.
 | `bootstrap/` | dom0 | `sync-from-dev`, `sync-to-dev` (copy the repo between dev and dom0), `install`, `dom0-setup` (lets qubes connect to the backup and printer qubes, sets the copy and paste keys, sets which PCI devices sys-net and sys-usb get) |
 | `dom0/bin/` | dom0 | `qube_*` utilities |
 | `dom0/lib/` | dom0 | Functions sourced by the scripts in `dom0/bin`: `qubes_functions`, and `backup_access` (temporary ssh keys for `qube_backup` and `qube_restore`) |
-| `dom0/etc/` | dom0 | Qubes policy and GUI config files |
-| `dom0/xfce/` | dom0 | XFCE setup scripts |
 | `wallpapers/` | dom0 | Desktop background images (gitignored until organized) |
 | `salt/` | dom0 → VMs | Salt formulas; copied to `/srv/user_salt` by `bootstrap/install` |
 | `salt/<formula>/files/` | VMs | Files a formula installs, including the VM utilities in `salt/utils/files/` |
