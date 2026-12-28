@@ -23,37 +23,28 @@
     'packages': [
         'audacity',
         'bc',
-        'calibre',
         'cheese',
         'chromium',
         'curl',
         'eog',
         'evince',
         'libimage-exiftool-perl',
-        'ffmpeg',
         'gimp',
         'git',
-        'gnucash',
         'imagemagick',
         'inkscape',
-        'jmtpfs',
-        'lame',
         'libdbd-sqlite3',
         'librecad',
         'libreoffice',
         'libreoffice-gtk3',
-        'nautilus',
         'nemo',
         'nodejs',
-        'otpclient',
         'pdfarranger',
         'pdftk-java',
         'pitivi',
         'python3-pip',
         'python3-venv',
-        'remmina',
         'rsync',
-        'screen',
         'texlive',
         'texlive-fonts-extra',
         'texlive-fonts-recommended',
@@ -61,17 +52,17 @@
         'texlive-latex-extra',
         'texlive-latex-recommended',
         'texlive-xetex',
-        'tmux',
         'vim-gtk3',
-        'vlc',
         'wget',
         'xournal',
         'xsane',
     ],
 } %}
 {#
-  packages: the [plus] list in dom0/bin/qube_admin, with two virtual names
-  replaced by the Debian 13 packages that provide them: exiftool is
+  packages: based on the [plus] list in dom0/bin/qube_admin, without the ones
+  work does not need (gnucash, vlc, ...). Taking a package out of this list does
+  not uninstall it from an existing template. Two virtual names are replaced by
+  the Debian 13 packages that provide them: exiftool is
   libimage-exiftool-perl, pdftk is pdftk-java. bc is added for img2pdf,
   and nodejs for Claude Desktop to run Workflowy MCP's server.
   menu: .desktop files added to the qube's app menu, next to the ones already

@@ -1,8 +1,8 @@
 {% from 'work/settings.jinja' import work %}
 # work.template — runs in the template (debian-13-xfce-work).
 #
-# Installs the desktop, office, graphics and LaTeX packages that qube_admin
-# lists for its [plus] template, nemo's Copy/Move to VM actions, Firefox with
+# Installs desktop, office, graphics and LaTeX packages (work.packages, based
+# on qube_admin's [plus] list), nemo's Copy/Move to VM actions, Firefox with
 # its defaults and extensions, Claude Desktop, WorkFlowy and Workflowy MCP.
 
 include:
