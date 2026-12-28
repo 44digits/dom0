@@ -11,14 +11,14 @@ include:
 
 /usr/local/bin/browserLaunch:
   file.managed:
-    - source: salt://utils/files/bin/browserLaunch
+    - source: salt://disp/files/browserLaunch
     - user: root
     - group: root
     - mode: '0755'
 
 /usr/local/share/applications/browserLaunch.desktop:
   file.managed:
-    - source: salt://utils/files/applications/browserLaunch.desktop
+    - source: salt://disp/files/browserLaunch.desktop
     - user: root
     - group: root
     - mode: '0644'

@@ -4,18 +4,17 @@
 #
 # Date: 2026.12.28
 #
-# Asks for a search or an address and opens it in Firefox. Where the policies
-# without extensions are installed (see salt/firefox/clean.sls) it also offers
-# to start Firefox without extensions and with an empty profile, for banking.
-# That works only in a new disposable, before Firefox has been started in it.
+# For fedora-disp and its disposables only. Asks for a search or an address and
+# opens it in Firefox. With Extensions off, Firefox starts without extensions
+# and with an empty profile, for banking; that works only in a new disposable,
+# before Firefox has been started in it. The policies without extensions come
+# from salt/firefox/clean.sls.
 #
 
 declare -r _CLEANPOLICY="/usr/local/share/firefox/policies-clean.json"
 declare -r _POLICY="/etc/firefox/policies/policies.json"
-declare -a _FIELDS=(--add-combo="Type:" --combo-values="search|url")
 declare -a _BROWSER=(firefox)
 declare _RESPONSE
-declare _EXTENSIONS="on"
 declare _PROFILE
 
 function fail () {
@@ -46,28 +45,21 @@ function clean_browser () {
 }
 
 
-if [[ -f "$_CLEANPOLICY" ]]; then
-    _FIELDS+=(--add-combo="Extensions:" --combo-values="on|off")
-fi
-
 # assigned apart from declare, which would hide zenity's exit status
 _RESPONSE=$(zenity \
     --forms \
     --title="Browser launch" \
     --text="Browser launch" \
     --separator="|" \
-    "${_FIELDS[@]}" \
+    --add-combo="Type:" --combo-values="search|url" \
+    --add-combo="Extensions:" --combo-values="on|off" \
     --add-entry="") || exit 1
 
 # split at the first | of each field only, the text can contain more
 declare -r _BROWSERTYPE="${_RESPONSE%%|*}"
 _RESPONSE="${_RESPONSE#*|}"
-
-if [[ -f "$_CLEANPOLICY" ]]; then
-    _EXTENSIONS="${_RESPONSE%%|*}"
-    _RESPONSE="${_RESPONSE#*|}"
-fi
-declare -r _TEXT="$_RESPONSE"
+declare -r _EXTENSIONS="${_RESPONSE%%|*}"
+declare -r _TEXT="${_RESPONSE#*|}"
 
 if [[ "$_EXTENSIONS" == "off" ]]; then
     clean_browser
