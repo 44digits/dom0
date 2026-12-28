@@ -18,6 +18,7 @@
     'workflowy_sha256': 'de4837c9c4846b5b3518111f85f420ed8f15f3f1ce35bb2870f58fa377ffc8ed',
     'workflowy_mcp_version': '1.5.7',
     'workflowy_mcp_sha256': '71f0c86f6020488c6ca7e83205bc8cd992f86ea266349ddff0c93961d64476d6',
+    'menu': ['com.anthropic.Claude.desktop', 'workflowy.desktop'],
     'utils': ['appendPDF', 'doublePDF', 'img2pdf', 'printerConnect'],
     'packages': [
         'audacity',
@@ -71,6 +72,8 @@
   packages: the [plus] list in dom0/bin/qube_admin, with two virtual names
   replaced by the Debian 13 packages that provide them: exiftool is
   libimage-exiftool-perl, pdftk is pdftk-java. bc is added for img2pdf.
+  menu: .desktop files added to the qube's app menu, next to the ones already
+  there (list them with: qvm-appmenus --get-available debian-13-xfce-work).
   utils: scripts from salt/utils/files/bin to install in the AppVM.
   workflowy_version and workflowy_sha256: change both together. Releases, with
   the sha256 of each file: https://github.com/workflowy/desktop/releases
