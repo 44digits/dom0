@@ -249,7 +249,7 @@ Template `debian-13-xfce-work`, AppVM `work`. The AppVM gets the git prompt and
 the VM utilities `appendPDF`, `doublePDF`, `img2pdf` and `printerConnect` in
 `/usr/local/bin`; the list is `utils` in `salt/work/settings.jinja`.
 `startUp`, also there, starts Claude Desktop, WorkFlowy and Workflowy MCP.
-Claude Desktop and WorkFlowy are added to the qube's app menu (`menu` in the
+Claude Desktop, WorkFlowy and nemo are added to the qube's app menu (`menu` in the
 same file); entries already in the menu are kept.
 
 **Create**
