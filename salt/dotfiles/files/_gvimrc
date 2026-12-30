@@ -1,4 +1,3 @@
 colorscheme darkblue
 set mousemodel=popup
-
-
+set guifont=Monospace\ 11
