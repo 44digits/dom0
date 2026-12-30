@@ -31,7 +31,7 @@ work from PATH or through a symlink.
 | `work` | dom0, debian-13-xfce-work, work (`work.top`) | Creates the work template (office, graphics, LaTeX and media tools; nemo actions; Claude Desktop from Anthropic's apt repo; a pinned WorkFlowy `.deb` and Workflowy MCP AppImage) and the work qube on it: green, 6 vCPUs, 6000 MB max memory, 40 GB private storage, network through sys-firewall |
 | `dev` | dom0, debian-13-xfce-dev, dev (`dev.top`) | Creates the dev template (Docker, git, GitHub CLI, uv, chromium, gvim, sqlite3; nemo actions; Claude Desktop from Anthropic's apt repo) and the dev qube on it: yellow, 6 vCPUs, 12000 MB max memory, 20 GB private storage, network through sys-firewall. Docker images and volumes are kept across reboots |
 | `trusted` | dom0, debian-13-xfce-trusted, email, fin, gpg (`trusted.top`) | Creates the trusted template, for sensitive qubes: gnucash, pass, otpclient, gocryptfs, split GPG, PDF tools, gvim and the nemo actions. Creates three qubes on it: `email` (blue, network through sys-firewall), `fin` and `gpg` (purple, no network), each with its own list of VM utilities |
-| `disp` | dom0, fedora-43-xfce-disp, fedora-disp (`disp.top`) | Creates the Fedora template and the disposable template `fedora-disp` used for browsing: red, 2 vCPUs, 4000 MB max memory, network through sys-firewall. Firefox comes from `firefox`; `browserLaunch` is added with an app menu entry, and can start Firefox without extensions for banking. Also gets `printerConnect` |
+| `disp` | dom0, fedora-43-xfce-disp, fedora-disp (`disp.top`) | Creates the Fedora template and the disposable template `fedora-disp` used for browsing: red, 2 vCPUs, 4000 MB max memory, network through sys-firewall. Firefox comes from `firefox`; `browserLaunch` is added with an app menu entry, and can start Firefox without extensions for banking. Also gets `next-role` and `printerConnect` |
 | `firefox` | Templates (via `dev`, `disp`, `work`) | Not a qube: Firefox defaults (privacy, no telemetry or AI features except translation, blank home page and tabs, Google search) and the uBlock Origin, Privacy Badger and Print Edit WE extensions. Makes Firefox the default browser in Debian templates. Works in Debian and Fedora |
 | `firefox.clean` | Disposable templates (via `disp`) | Not a qube: installs the policies `browserLaunch` uses to start Firefox without extensions in a new disposable |
 | `userconfig` | AppVMs (via `backup`, `dev`, `gis`, `localhub`, `trusted`, `work`) | Shared state, not a qube: the user setup every AppVM gets. Includes `dotfiles.vim` and `git`, and adds `alias rm='rm -i'` through a marked block in `~/.bashrc`. Include it from the AppVM state of each new qube |
@@ -295,6 +295,10 @@ menu from dom0:
 ```bash
 qvm-sync-appmenus fedora-disp
 ```
+
+Run `next-role` in a disposable to open the next-role web app in Firefox. It
+connects to port 8000 of the qube named in dom0's policy, so dom0 needs a
+`qubes.ConnectTCP +8000` rule for `@default` with that qube as the target.
 
 To print from a disposable, run `printerConnect` in a terminal in it first. It
 connects to the `printer` qube until the disposable is closed. The list of VM

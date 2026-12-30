@@ -1,0 +1,31 @@
+#!/bin/bash
+#
+# next-role
+#
+# Date: 2026.12.30
+#
+# For fedora-disp and its disposables. Opens the next-role web app in Firefox,
+# through a qvm-connect-tcp tunnel to port 8000 of the qube that dom0 picks:
+# @default needs a qubes.ConnectTCP +8000 rule in dom0 that names the qube.
+#
+set -euo pipefail
+
+declare -r LOCAL_PORT=8000
+declare -r TARGET="${LOCAL_PORT}:@default:${LOCAL_PORT}"
+declare -r URL="http://localhost:${LOCAL_PORT}"
+
+# Start the tunnel in the background only if the port is not already open
+if ! bash -c "</dev/tcp/127.0.0.1/${LOCAL_PORT}" 2>/dev/null; then
+    nohup qvm-connect-tcp "${TARGET}" >/dev/null 2>&1 &
+
+    # Wait up to 5 seconds for localhost:${LOCAL_PORT} to start listening
+    for _ in {1..50}; do
+        if bash -c "</dev/tcp/127.0.0.1/${LOCAL_PORT}" 2>/dev/null; then
+            break
+        fi
+        sleep 0.1
+    done
+fi
+
+# Launch Firefox in the background and detach it from the terminal
+nohup firefox "${URL}" >/dev/null 2>&1 &

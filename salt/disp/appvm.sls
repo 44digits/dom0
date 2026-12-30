@@ -3,8 +3,9 @@
 #
 # Installs browserLaunch, with its app menu entry. It asks for a search or an
 # address and opens it in Firefox, with or without extensions; firefox.clean
-# installs the policies it needs for that. Also installs the VM utilities listed
-# in disp.utils from salt/utils/files/bin. /usr/local is persistent here and
+# installs the policies it needs for that. Also installs next-role, which opens
+# the next-role web app over qrexec, and the VM utilities listed in disp.utils
+# from salt/utils/files/bin. /usr/local is persistent here and
 # every disposable inherits it.
 # Everything in this qube's home folder is copied into every disposable: do
 # not browse in it.
@@ -28,6 +29,13 @@ include:
     - makedirs: True
     - require:
       - file: /usr/local/bin/browserLaunch
+
+/usr/local/bin/next-role:
+  file.managed:
+    - source: salt://disp/files/next-role
+    - user: root
+    - group: root
+    - mode: '0755'
 
 {% for name in disp.utils %}
 /usr/local/bin/{{ name }}:
