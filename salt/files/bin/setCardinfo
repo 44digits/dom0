@@ -2,29 +2,64 @@
 #
 # setCardinfo
 #
-# store a card number and expiry date in a file's Subject metadata
-# the security code is deliberately not stored
+# store a card number, expiry date and CVV in a file's Subject metadata, as
+# "<number> <expiry> <cvv>". Anyone with the file can read them, so keep it in
+# the vault (see mntv). exiftool keeps the unchanged file as <file>_original.
 #
-# Date: 2026.12.28
+# Usage: setCardinfo file
+#
+# Date: 2026.12.30
 #
 
+declare -r VAULT="$HOME/vault"
 declare CARDNUMBER
 declare EXPDATE
+declare CVV
+declare FILEPATH
+
+# ask <variable> <prompt> <regex> <hint>: hidden input, asked again until it
+# matches the regex. Spaces and dashes are removed first.
+function ask () {
+    declare -n _ANSWER="$1"
+    declare -r _PROMPT="$2"
+    declare -r _REGEX="$3"
+    declare -r _HINT="$4"
+
+    while true; do
+        if ! read -r -s -p "$_PROMPT (hidden): " _ANSWER; then
+            echo -e "\nERROR: nothing was changed" >&2
+            exit 1
+        fi
+        echo
+        _ANSWER="${_ANSWER//[ -]/}"
+        if [[ "$_ANSWER" =~ $_REGEX ]]; then return; fi
+        echo "  $_HINT"
+    done
+}
+
 
 if [[ $# -ne 1 || ! -f "$1" ]]; then
     echo "Usage: setCardinfo file" >&2
     exit 1
 fi
 
-read -r -s -p "Enter card # (hidden): " CARDNUMBER
-echo
-read -r -p "Enter expiry date: " EXPDATE
-
-if [[ -z "$CARDNUMBER" || -z "$EXPDATE" ]]; then
-    echo "ERROR: card number and expiry date are both needed" >&2
+if ! command -v exiftool >/dev/null; then
+    echo "ERROR: exiftool is not installed (package libimage-exiftool-perl)" >&2
     exit 1
 fi
 
-echo "Updating: $1 (card ending ${CARDNUMBER: -4})"
-# passed on stdin so the number doesn't show in the process list
-echo "-Subject=$CARDNUMBER $EXPDATE" | exiftool -@ - "$1"
+# an absolute path, so exiftool cannot take the name as an option
+FILEPATH=$(realpath -- "$1") || exit 1
+declare -r FILEPATH
+
+if [[ "$FILEPATH" != "$VAULT"/* ]] || ! mountpoint -q "$VAULT"; then
+    echo "WARNING: this file is not in the open vault, so it is not encrypted"
+fi
+
+ask CARDNUMBER "Card number" '^[0-9]{12,19}$' "Enter 12 to 19 digits"
+ask EXPDATE "Expiry date" '^(0[1-9]|1[0-2])/[0-9]{2}$' "Enter MM/YY, such as 07/30"
+ask CVV "CVV" '^[0-9]{3,4}$' "Enter 3 or 4 digits"
+
+echo "Updating: $FILEPATH (card ending ${CARDNUMBER: -4})"
+# passed on stdin so the details don't show in the process list
+echo "-Subject=$CARDNUMBER $EXPDATE $CVV" | exiftool -@ - "$FILEPATH"
