@@ -1,0 +1,179 @@
+#!/usr/bin/expect -f
+#
+# install-brother.exp
+#
+# Run Brother's printer and scanner driver installer and answer its questions,
+# for a printer on the network. Written for linux-brprinter-installer-2.2.4-1.
+#
+# This accepts Brother's licence and the GPL for you: read them once first.
+#
+# The installer exits with 0 even when it fails, so this script checks the print
+# queue and the scanner afterwards. It stops, without guessing, on a question it
+# does not know. The drivers, their uninstallers and install.log are kept in
+# /var/cache/brother-driver.
+#
+# Usage: install-brother.exp installer model address
+#        install-brother.exp --check model address   only check: 0 if installed
+#   such as: install-brother.exp ./linux-brprinter-installer-2.2.4-1 MFCL2710DW 192.168.1.50
+#
+# Requires: root, a running CUPS, wget, lib32stdc++6 and libusb-0.1-4. In a Qubes
+# template, set https_proxy=http://127.0.0.1:8082 first.
+#
+# Date: 2026.12.30
+#
+
+set WORKDIR "/var/cache/brother-driver"
+set LOG "$WORKDIR/install.log"
+set MAX_ASKED 6         ;# times one question may come back before giving up
+set timeout 300         ;# seconds without a new line of output
+
+proc die {MESSAGE} {
+    puts stderr "ERROR: $MESSAGE"
+    exit 1
+}
+
+# Stop the installer and exit
+proc give_up {MESSAGE} {
+    global LOG
+    catch {exec kill [exp_pid]}
+    catch {close}
+    catch {wait}
+    die "$MESSAGE\nThe installer's output is in $LOG"
+}
+
+# Answer a question, unless it keeps coming back
+proc answer {QUESTION REPLY} {
+    global ASKED MAX_ASKED
+    if {[incr ASKED($QUESTION)] > $MAX_ASKED} {
+        give_up "the installer keeps asking: $QUESTION"
+    }
+    puts "$QUESTION -> $REPLY"
+    send -- "$REPLY\r"
+}
+
+# Output of a command, or nothing if it fails or is not installed
+proc output_of {args} {
+    if {[catch {exec {*}$args 2>/dev/null} OUTPUT]} { return "" }
+    return $OUTPUT
+}
+
+# What is missing, as a list: empty when printer and scanner are both set up
+proc missing {MODEL ADDRESS} {
+    # the address as a whole, so 192.168.1.5 does not match 192.168.1.50
+    set ADDRESS_RE "(^|\[^0-9.\])[string map {. \\.} $ADDRESS](\[^0-9.\]|$)"
+    set MISSING {}
+    if {![regexp -- $ADDRESS_RE [output_of lpstat -v $MODEL]]} {
+        lappend MISSING "print queue $MODEL at $ADDRESS"
+    }
+    if {![regexp -line -- $ADDRESS_RE [output_of brsaneconfig4 -q]]} {
+        lappend MISSING "scanner at $ADDRESS"
+    }
+    return $MISSING
+}
+
+
+# English output from lpstat and apt, and no package configuration questions
+set env(LANG) "C"
+set env(LC_ALL) "C"
+set env(DEBIAN_FRONTEND) "noninteractive"
+
+if {[llength $argv] != 3} {
+    die "Usage: install-brother.exp installer|--check model address"
+}
+lassign $argv INSTALLER MODEL ADDRESS
+if {![regexp {^[A-Z0-9]+$} $MODEL]} {
+    die "write the model in capitals without dashes, such as MFCL2710DW"
+}
+if {![regexp {^[0-9]{1,3}(\.[0-9]{1,3}){3}$} $ADDRESS]} {
+    die "not an IP address: $ADDRESS"
+}
+
+set MISSING [missing $MODEL $ADDRESS]
+if {$INSTALLER eq "--check"} {
+    if {[llength $MISSING] == 0} { exit 0 }
+    puts "Missing: [join $MISSING {, }]"
+    exit 1
+}
+if {[llength $MISSING] == 0} {
+    puts "$MODEL is already set up at $ADDRESS"
+    exit 0
+}
+
+if {[exec id -u] != 0} { die "run this as root" }
+if {![file isfile $INSTALLER]} { die "no such file: $INSTALLER" }
+foreach COMMAND {wget lpadmin lpinfo} {
+    if {[auto_execok $COMMAND] eq ""} { die "$COMMAND is not installed" }
+}
+if {[catch {exec lpstat -r} STATUS] || ![string match "*is running*" $STATUS]} {
+    die "CUPS is not running"
+}
+
+# The installer saves its files in the current folder, and reuses a package that
+# is already there, even a half-downloaded one
+set INSTALLER [file normalize $INSTALLER]
+file mkdir $WORKDIR
+cd $WORKDIR
+file delete -- {*}[glob -nocomplain -- *.deb]
+
+log_user 0
+log_file -a -noappend $LOG
+puts "Installing the drivers for $MODEL; this takes a few minutes"
+spawn -noecho bash $INSTALLER $MODEL
+
+# Questions come before the pattern for a whole line, which only clears the
+# buffer and restarts the timeout
+expect {
+    -ex {OK? [y/N]  ->} {
+        answer "Install these packages?" "y"
+        exp_continue
+    }
+    -ex {Do you agree? [Y/n] ->} {
+        answer "Agree to the licence?" "y"
+        exp_continue
+    }
+    -ex {Will you specify the Device URI? [Y/n] ->} {
+        answer "Specify the device address?" "y"
+        exp_continue
+    }
+    -ex {select the number of destination Device URI. ->} {
+        answer "Which kind of address?" "I"
+        exp_continue
+    }
+    -ex {enter IP address ->} {
+        answer "IP address?" $ADDRESS
+        exp_continue
+    }
+    -ex {Test Print? [y/N] ->} {
+        answer "Print a test page?" "n"
+        exp_continue
+    }
+    -ex {Do you want to specify a PROXY server? [y/N] ->} {
+        give_up "cannot reach Brother's server; is https_proxy set?"
+    }
+    -ex {Do you want to continue? [Y/n]} {
+        give_up "apt wants to install a package; add it to the template's packages first"
+    }
+    -ex {Unable to get the server information.} {
+        give_up "cannot get the driver list from Brother's server"
+    }
+    -ex {Driver-packages cannot be found.} {
+        give_up "Brother has no drivers for $MODEL"
+    }
+    -ex {csh/tcsh is required} {
+        give_up "the driver needs csh or tcsh"
+    }
+    -re {[^\n]*\n} {
+        exp_continue
+    }
+    timeout {
+        give_up "no output for $timeout seconds: an unknown question?"
+    }
+    eof {}
+}
+catch {wait}
+
+set MISSING [missing $MODEL $ADDRESS]
+if {[llength $MISSING] > 0} {
+    die "the installer finished, but this is missing: [join $MISSING {, }]\nIts output is in $LOG"
+}
+puts "$MODEL is set up at $ADDRESS: print queue and scanner"
