@@ -1,0 +1,17 @@
+# dev: the dev template and the dev qube.
+# Apply in this order (see salt/dev/create.sls):
+#   sudo qubesctl top.enable dev
+#   sudo qubesctl state.apply
+#   sudo qubesctl --skip-dom0 --targets=debian-13-xfce-dev state.apply
+#   qvm-shutdown --wait debian-13-xfce-dev
+#   sudo qubesctl --skip-dom0 --targets=dev state.apply
+# Qube names are written out here: qubesctl renders top files without the
+# user file environment, so they cannot import dev/settings.jinja. Keep
+# them in step with that file.
+user:
+  dom0:
+    - dev.create
+  debian-13-xfce-dev:
+    - dev.template
+  dev:
+    - dev.appvm

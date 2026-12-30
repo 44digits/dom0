@@ -1,0 +1,48 @@
+{#
+  Settings for the dev formula: one Debian template and the dev AppVM.
+  Imported by every dev/*.sls file.
+#}
+{% set dev = {
+    'base_template': 'debian-13-xfce',
+    'template': 'debian-13-xfce-dev',
+    'appvm': 'dev',
+    'label': 'yellow',
+    'netvm': 'sys-firewall',
+    'memory': 1024,
+    'maxmem': 12000,
+    'vcpus': 6,
+    'qrexec_timeout': 200,
+    'private_size': 21474836480,
+    'updates_proxy': 'http://127.0.0.1:8082',
+    'uv_version': '',
+    'user': 'user',
+    'menu': ['com.anthropic.Claude.desktop', 'nemo.desktop'],
+    'packages': [
+        'ca-certificates',
+        'chromium',
+        'curl',
+        'docker-compose',
+        'docker.io',
+        'eog',
+        'git',
+        'nemo',
+        'python3-venv',
+        'rsync',
+        'sqlite3',
+        'vim-gtk3',
+        'wget',
+    ],
+} %}
+{#
+  packages: taking a package out of this list does not uninstall it from an
+  existing template. gh and claude-desktop are not listed: they come from
+  their own apt repositories (see dev/template.sls). Compilers, -dev headers
+  and pip are left out: Python projects use uv or venv, with prebuilt wheels.
+  If a package has to be compiled, add build-essential and python3-dev.
+  uv_version: '' installs the latest release; set e.g. '0.9.5' to pin one.
+  menu: .desktop files added to the qube's app menu, next to the ones already
+  there (list them with: qvm-appmenus --get-available debian-13-xfce-dev).
+  netvm: gives dev network access. Set '' for no network.
+  memory and maxmem are in MB. private_size is in bytes (20 GiB); it only
+  ever grows.
+#}
