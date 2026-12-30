@@ -4,7 +4,7 @@
 #
 # Includes the shared user setup, with the vim dotfiles (see userconfig), and
 # installs the VM utilities listed for this qube in trusted.appvms from
-# salt/utils/files/bin into /usr/local/bin, which is persistent in an AppVM.
+# salt/files/bin into /usr/local/bin, which is persistent in an AppVM.
 # The packages they use are in the template.
 #
 # Split GPG (https://www.qubes-os.org/doc/split-gpg/): the gpg qube keeps the
@@ -18,7 +18,7 @@ include:
 {% for name in vm.utils %}
 /usr/local/bin/{{ name }}:
   file.managed:
-    - source: salt://utils/files/bin/{{ name }}
+    - source: salt://files/bin/{{ name }}
     - user: root
     - group: root
     - mode: '0755'

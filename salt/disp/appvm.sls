@@ -5,7 +5,7 @@
 # address and opens it in Firefox, with or without extensions; firefox.clean
 # installs the policies it needs for that. Also installs next-role, which opens
 # the next-role web app over qrexec, and the VM utilities listed in disp.utils
-# from salt/utils/files/bin. /usr/local is persistent here and
+# from salt/files/bin. /usr/local is persistent here and
 # every disposable inherits it.
 # Everything in this qube's home folder is copied into every disposable: do
 # not browse in it.
@@ -40,7 +40,7 @@ include:
 {% for name in disp.utils %}
 /usr/local/bin/{{ name }}:
   file.managed:
-    - source: salt://utils/files/bin/{{ name }}
+    - source: salt://files/bin/{{ name }}
     - user: root
     - group: root
     - mode: '0755'

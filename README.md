@@ -15,7 +15,8 @@ dom0 at `~/dom0`.
 | `dom0/lib/` | dom0 | Functions sourced by the scripts in `dom0/bin`: `qubes_functions`, and `backup_access` (temporary ssh keys for `qube_backup` and `qube_restore`) |
 | `wallpapers/` | dom0 | Desktop background images (gitignored until organized) |
 | `salt/` | dom0 → VMs | Salt formulas; copied to `/srv/user_salt` by `bootstrap/install` |
-| `salt/<formula>/files/` | VMs | Files a formula installs, including the VM utilities in `salt/utils/files/` |
+| `salt/<formula>/files/` | VMs | Files that one formula installs |
+| `salt/files/` | VMs | Files shared by several formulas; not a formula itself. The VM utilities are in `salt/files/bin/`, and each qube gets the ones in its `utils` list. Shared `.desktop` files go in `salt/files/applications/` |
 
 Scripts in `dom0/bin` find `dom0/lib` relative to their own location, so they
 work from PATH or through a symlink.
@@ -25,7 +26,6 @@ work from PATH or through a symlink.
 | Formula | Target | Status |
 | --- | --- | --- |
 | `backup` | dom0, fedora-43-xfce-backup, backup (`backup.top`) | Creates the backup qube: template with rclone, fuse3, sshd, nemo and git; installs the scripts in `salt/backup/files/bin` (`mount-backup` and others) into `~/bin` and creates the mount folders in `~/mount` |
-| `utils` | AppVMs (no top file yet) | Installs VM utilities into `/usr/local` |
 | `localhub` | dom0, debian-13-xfce-ansible, ansible-ctl (`localhub.top`) | Creates the ansible-ctl qube for the localhub Ansible project: template packages, firewall, SSH key, Vault password, `~/bin/firstRun` setup script |
 | `gis` | dom0, debian-13-xfce-gis, gis-desktop, gis-server (`gis.top`) | Creates the GIS template (QGIS, GDAL, Docker, PostgreSQL/PostGIS, Python 3, uv, gvim, nemo) and two qubes: gis-server runs PostgreSQL with a `gis` PostGIS database, gis-desktop reaches it at `localhost:5432` over qrexec; both get the shared `userconfig` setup. Replaces `dom0/bin/qube_make_gis` |
 | `work` | dom0, debian-13-xfce-work, work (`work.top`) | Creates the work template (office, graphics, LaTeX and media tools; nemo actions; Claude Desktop from Anthropic's apt repo; a pinned WorkFlowy `.deb` and Workflowy MCP AppImage) and the work qube on it: green, 6 vCPUs, 6000 MB max memory, 40 GB private storage, network through sys-firewall |
