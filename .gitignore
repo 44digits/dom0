@@ -9,3 +9,6 @@ wallpapers/
 
 # old files set aside from the new salt setup: do not use
 _review/
+
+# plans and notes from Claude: local only
+Claude/
