@@ -1,0 +1,51 @@
+#!/bin/bash
+#
+# showCard
+#
+# print the card number, expiry date and CVV that setCardinfo stored in a
+# file's Subject metadata. They stay in the terminal's scrollback until you
+# close the window.
+#
+# Usage: showCard file
+#
+# Date: 2026.12.30
+#
+
+declare -r CARD_REGEX='^([0-9]{12,19}) ([0-9]{2}/[0-9]{2})( ([0-9]{3,4}))?$'
+declare FILEPATH
+declare SUBJECT
+
+if [[ $# -ne 1 || ! -f "$1" ]]; then
+    echo "Usage: showCard file" >&2
+    exit 1
+fi
+
+if ! command -v exiftool >/dev/null; then
+    echo "ERROR: exiftool is not installed (package libimage-exiftool-perl)" >&2
+    exit 1
+fi
+
+# an absolute path, so exiftool cannot take the name as an option
+FILEPATH=$(realpath -- "$1") || exit 1
+declare -r FILEPATH
+
+# -s3 prints the value only, without the tag name
+if ! SUBJECT=$(exiftool -s3 -Subject "$FILEPATH"); then
+    echo "ERROR: unable to read $FILEPATH" >&2
+    exit 1
+fi
+declare -r SUBJECT
+
+if [[ -z "$SUBJECT" ]]; then
+    echo "No card details are stored in $FILEPATH" >&2
+    exit 1
+fi
+
+if [[ "$SUBJECT" =~ $CARD_REGEX ]]; then
+    echo "Card number: ${BASH_REMATCH[1]}"
+    echo "Expiry date: ${BASH_REMATCH[2]}"
+    echo "CVV:         ${BASH_REMATCH[4]:-not stored}"
+else
+    # not in setCardinfo's format: show it as it is
+    echo "Subject: $SUBJECT"
+fi

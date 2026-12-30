@@ -402,7 +402,7 @@ are listed in `salt/trusted/settings.jinja`. All three qubes get the shared
 | Qube | Network | Utilities |
 | --- | --- | --- |
 | `email` | sys-firewall | `appendPDF`, `doublePDF`, `img2pdf` |
-| `fin` | none | `appendPDF`, `doublePDF`, `img2pdf`, `setCardinfo`, `randomChars.py` |
+| `fin` | none | `appendPDF`, `doublePDF`, `img2pdf`, `setCardinfo`, `showCard`, `randomChars.py` |
 | `gpg` | none | `appendPDF`, `doublePDF`, `img2pdf` |
 
 Change any of this in `salt/trusted/settings.jinja`.
