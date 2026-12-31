@@ -3,14 +3,16 @@
 # mntv
 #
 # mount the vault and wait. Then make its files private, offer to delete its
-# trash, and unmount it. GnuCash keeps its data outside the vault, in ~/gnuCash,
-# so it is not handled here.
+# trash, and unmount it. GnuCash keeps its data outside the vault, in ~/gnuCash:
+# its database is left alone, but its old logs can be deleted at the end.
 #
 # Date: 2026.12.30
 #
 
 declare -r VAULT="/home/user/vault"
+declare -r GNUCASH="/home/user/gnuCash"
 declare -a TRASH
+declare -a LOGS
 declare X
 
 echo "Mounting vault"
@@ -43,3 +45,13 @@ until fusermount -u "$VAULT"; do
     read -r X || exit 1
 done
 echo "Vault unmounted"
+
+# not while GnuCash is open, because it is still writing its newest log
+LOGS=("$GNUCASH"/*.gnucash.*.log)
+if [[ ${#LOGS[@]} -gt 0 ]] && ! pgrep -x gnucash >/dev/null; then
+    echo
+    read -r -p "Delete ${#LOGS[@]} GnuCash logs in $GNUCASH? (y/N) " X || X="n"
+    if [[ "$X" == [yY] ]]; then
+        rm -f -- "${LOGS[@]}" || echo "WARNING: some logs were not deleted"
+    fi
+fi
