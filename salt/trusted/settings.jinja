@@ -11,9 +11,9 @@
         'email': {
             'label': 'blue',
             'netvm': 'sys-firewall',
-            'memory': 600,
-            'maxmem': 2000,
-            'vcpus': 2,
+            'memory': 2000,
+            'maxmem': 8000,
+            'vcpus': 4,
             'private_size': 16106127360,
             'menu': ['nemo.desktop'],
             'utils': ['appendPDF', 'doublePDF', 'img2pdf'],
@@ -21,10 +21,10 @@
         'fin': {
             'label': 'purple',
             'netvm': '',
-            'memory': 400,
-            'maxmem': 1024,
+            'memory': 700,
+            'maxmem': 1500,
             'vcpus': 1,
-            'private_size': 0,
+            'private_size': 5368709120,
             'menu': ['nemo.desktop'],
             'utils': ['appendPDF', 'doublePDF', 'img2pdf', 'mntv',
                       'setCardinfo', 'getCardinfo', 'randomChars.py'],
@@ -72,8 +72,8 @@
   img2pdf, vim-gtk3 for the vim config, and pinentry-gnome3 so the gpg qube can
   ask for a key's passphrase in a window: split GPG has no terminal to ask in.
   netvm: '' means no network.
-  memory and maxmem are in MB. private_size is in bytes (15 GiB) and only ever
-  grows; 0 leaves the volume at its current or default size.
+  memory and maxmem are in MB. private_size is in bytes (email 15 GiB, fin
+  5 GiB) and only ever grows; 0 leaves the volume at its current or default size.
   gpg_autoaccept: split GPG key qube: seconds a yes to a qube's request to use
   the keys lasts (10800 is 3 hours; the Qubes default is 300).
   pass_store: folder pass keeps its entries in, if not ~/.password-store. fin's is
