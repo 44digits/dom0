@@ -1,0 +1,120 @@
+{#
+  Macros for the create.sls files, which run in dom0. Import with:
+    {% from 'macros/dom0.jinja' import clone_template, create_appvm with context %}
+  "with context" is needed: create_appvm runs qvm-prefs through salt.
+
+  clone_template(template, base_template, adopt=False)
+    Clones the template and marks it with the feature salt-built. An older template
+    with this name, without the mark, is not used: the state fails and asks you to
+    rename it first, and the AppVMs that need it are not created. adopt=True accepts
+    one without the mark, for templates Salt built before the mark existed.
+
+  create_appvm(name, vm, template, packages)
+    Creates an AppVM, sets its prefs and app menu and grows its private volume.
+    An older qube with this name, on another template, is not touched: the state
+    fails and asks you to back it up and rename it to <name>-old first. packages
+    is the template's package list: nemo in it puts nemo in the menu. vm is a
+    dictionary:
+      label, netvm ('' for none), memory, maxmem, vcpus, menu   required
+      private_size          bytes, only ever grows; 0 leaves the volume alone
+      services              Qubes services to turn on
+      virt_mode             such as 'hvm'
+      provides_network      True for a net qube
+      template_for_dispvms  True for a disposable template
+#}
+{% from 'macros/menu.jinja' import menu_items %}
+
+{% macro clone_template(template, base_template, adopt=False) %}
+{% set exists = salt['cmd.retcode']('qvm-check --quiet ' ~ template,
+                                    python_shell=False, ignore_retcode=True) == 0 %}
+{% set marked = salt['cmd.retcode']('qvm-features ' ~ template ~ ' salt-built',
+                                    python_shell=False, ignore_retcode=True) == 0 %}
+{% if exists and not marked and not adopt %}
+{{ template }}-is-an-older-template:
+  test.fail_without_changes:
+    - name: >-
+        {{ template }} already exists and was not made by this formula. Nothing was
+        changed. Rename it to {{ template }}-old, then apply this again.
+{% else %}
+{{ template }}:
+  qvm.clone:
+    - source: {{ base_template }}
+
+{{ template }}-mark:
+  cmd.run:
+    - name: qvm-features {{ template }} salt-built 1
+    - unless: qvm-features {{ template }} salt-built
+    - require:
+      - qvm: {{ template }}
+{% endif %}
+{% endmacro %}
+
+{% macro create_appvm(name, vm, template, packages) %}
+{% set current = salt['cmd.run_all']('qvm-prefs ' ~ name ~ ' template',
+                                     python_shell=False, ignore_retcode=True) %}
+{% if current.retcode == 0 and current.stdout.strip() != template %}
+{{ name }}-is-an-older-qube:
+  test.fail_without_changes:
+    - name: >-
+        {{ name }} already exists on the template {{ current.stdout.strip() }}. Nothing was
+        changed. Back it up and rename it to {{ name }}-old, then apply this again.
+{% else %}
+{{ name }}:
+  qvm.vm:
+    - present:
+      - template: {{ template }}
+      - label: {{ vm.label }}
+    - prefs:
+      - template: {{ template }}
+      - label: {{ vm.label }}
+      - netvm: '{{ vm.netvm }}'
+      - memory: {{ vm.memory }}
+      - maxmem: {{ vm.maxmem }}
+      - vcpus: {{ vm.vcpus }}
+      - qrexec_timeout: {{ vm.get('qrexec_timeout', 200) }}
+{%- if vm.virt_mode is defined %}
+      - virt_mode: {{ vm.virt_mode }}
+{%- endif %}
+{%- if vm.get('provides_network') %}
+      - provides_network: True
+{%- endif %}
+{%- if vm.get('template_for_dispvms') %}
+      - template_for_dispvms: True
+{%- endif %}
+{%- if vm.get('services') %}
+    - service:
+      - enable:
+{%- for service in vm.services %}
+        - {{ service }}
+{%- endfor %}
+{%- endif %}
+    - features:
+      - set:
+{%- if vm.get('template_for_dispvms') %}
+        - appmenus-dispvm: '1'
+{%- endif %}
+        - menu-items: {{ menu_items(vm.menu, packages) }}
+    - require:
+      - qvm: {{ template }}
+{% if vm.get('private_size') %}
+# Grow only: qvm-volume cannot shrink, and a bigger volume is left alone.
+{{ name }}-private-size:
+  cmd.run:
+    - name: qvm-volume extend {{ name }}:private {{ vm.private_size }}
+    - unless: test "$(qvm-volume info {{ name }}:private size)" -ge {{ vm.private_size }}
+    - require:
+      - qvm: {{ name }}
+{% endif %}
+# App menu entries live in the dom0 user's home, so qvm-appmenus runs as each
+# member of the qubes group. Apps the template does not have yet are skipped;
+# Qubes adds them when the template state installs them.
+{{ name }}-appmenus:
+  cmd.run:
+    - name: |
+        for u in $(getent group qubes | cut -d: -f4 | tr , ' '); do
+          runuser -u "$u" -- qvm-appmenus --update --force {{ name }}
+        done
+    - onchanges:
+      - qvm: {{ name }}
+{% endif %}
+{% endmacro %}

@@ -1,0 +1,18 @@
+#!/bin/sh
+#
+# Managed by salt (vpn.appvm). Runs in sys-vpn each time the Qubes firewall starts.
+#
+# Kill switch: qubes behind this one reach the network only through the VPN.
+# Anything of theirs that would leave through eth0 is dropped, DNS included.
+#
+# Date: 2026.12.31
+#
+set -e
+
+nft flush chain ip qubes custom-forward
+nft flush chain ip6 qubes custom-forward
+nft add rule ip qubes custom-forward oifname eth0 counter drop
+nft add rule ip6 qubes custom-forward oifname eth0 counter drop
+
+# WireGuard packets are smaller than ethernet ones: without this some sites hang
+nft add rule ip qubes custom-forward tcp flags syn / syn,rst tcp option maxseg size set rt mtu

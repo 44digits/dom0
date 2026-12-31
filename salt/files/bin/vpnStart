@@ -1,0 +1,16 @@
+#!/bin/bash
+#
+# vpnStart — run in a disposable based on vpn-disp.
+#
+# Opens Firefox on a page that shows your public address, which must be the VPN's,
+# and nemo and deluge. Connect the VPN in sys-vpn first: without it nothing loads.
+#
+# Usage: vpnStart
+#
+# Date: 2026.12.31
+#
+set -euo pipefail
+
+setsid firefox "https://www.iplocation.com/" </dev/null >/dev/null 2>&1 &
+setsid nemo </dev/null >/dev/null 2>&1 &
+setsid deluge </dev/null >/dev/null 2>&1 &

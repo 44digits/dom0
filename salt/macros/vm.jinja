@@ -1,0 +1,93 @@
+{#
+  Macros for states that run in a template or an AppVM. Import with:
+    {% from 'macros/vm.jinja' import install_utils, install_apps %}
+
+  install_utils(names)
+    Scripts from salt/files/bin, into /usr/local/bin (persistent in an AppVM).
+  install_apps(id, names)
+    App menu entries from salt/files/applications, and tells dom0 about them.
+    Install the script each one starts with install_utils too, and list the
+    entry in the qube's menu.
+  pinned_deb(id, package, version, url, sha256, proxy, require)
+    In a template: downloads a .deb that is in no apt repository through the
+    Qubes updates proxy, checks its sha256 and installs it. It does not update
+    with the template: change version and sha256 together, and apply again.
+  pinned_file(id, path, url, sha256, proxy)
+    In a template: the same for a single file, put at path.
+#}
+
+{% macro install_utils(names) %}
+{% for name in names %}
+/usr/local/bin/{{ name }}:
+  file.managed:
+    - source: salt://files/bin/{{ name }}
+    - user: root
+    - group: root
+    - mode: '0755'
+{% endfor %}
+{% endmacro %}
+
+{% macro install_apps(id, names) %}
+{% for name in names %}
+/usr/local/share/applications/{{ name }}.desktop:
+  file.managed:
+    - source: salt://files/applications/{{ name }}.desktop
+    - user: root
+    - group: root
+    - mode: '0644'
+    - makedirs: True
+    - require:
+      - file: /usr/local/bin/{{ name }}
+{% endfor %}
+{% if names %}
+# Tell dom0 about these entries. Templates do this after installing packages; an
+# AppVM has to ask. The create state puts them in the qube's app menu.
+{{ id }}-sync-appmenus:
+  cmd.run:
+    - name: /usr/lib/qubes/qrexec-client-vm dom0 qubes.SyncAppMenus /etc/qubes-rpc/qubes.GetAppmenus
+    - onchanges:
+{%- for name in names %}
+      - file: /usr/local/share/applications/{{ name }}.desktop
+{%- endfor %}
+{% endif %}
+{% endmacro %}
+
+{#
+  Electron packages end their install script by loading an AppArmor profile,
+  which fails in a template and leaves the package half configured. The
+  stand-in apparmor_status, used for this install only, makes them skip it (see
+  work/template.sls).
+#}
+{% macro pinned_deb(id, package, version, url, sha256, proxy, require) %}
+{{ id }}:
+  cmd.run:
+    - shell: /bin/bash
+    - name: |
+        set -euo pipefail
+        tmp=$(mktemp -d -p /var/tmp)
+        trap 'rm -rf "$tmp"' EXIT
+        curl -fsSL --proxy {{ proxy }} -o "$tmp/{{ package }}.deb" '{{ url }}'
+        echo "{{ sha256 }}  $tmp/{{ package }}.deb" | sha256sum -c --quiet -
+        mkdir "$tmp/bin"
+        printf '#!/bin/sh\nexit 1\n' > "$tmp/bin/apparmor_status"
+        chmod 755 "$tmp/bin/apparmor_status"
+        DEBIAN_FRONTEND=noninteractive apt-get install -y \
+            -o DPkg::Path="$tmp/bin:/usr/sbin:/usr/bin:/sbin:/bin" "$tmp/{{ package }}.deb"
+    - unless: test "$(dpkg-query -W -f '${db:Status-Abbrev}${Version}' {{ package }})" = 'ii {{ version }}'
+    - require:
+      - pkg: {{ require }}
+{% endmacro %}
+
+{% macro pinned_file(id, path, url, sha256, proxy) %}
+{{ id }}:
+  cmd.run:
+    - shell: /bin/bash
+    - name: |
+        set -euo pipefail
+        tmp=$(mktemp -d -p /var/tmp)
+        trap 'rm -rf "$tmp"' EXIT
+        curl -fsSL --proxy {{ proxy }} -o "$tmp/file" '{{ url }}'
+        echo "{{ sha256 }}  $tmp/file" | sha256sum -c --quiet -
+        install -D -m 644 "$tmp/file" '{{ path }}'
+    - unless: echo '{{ sha256 }}  {{ path }}' | sha256sum -c --status -
+{% endmacro %}

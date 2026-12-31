@@ -1,0 +1,19 @@
+# comms: the comms template and the slack and zoom qubes.
+# Apply in this order (see salt/comms/create.sls):
+#   sudo qubesctl top.enable comms
+#   sudo qubesctl state.apply
+#   sudo qubesctl --skip-dom0 --targets=debian-13-xfce-comms state.apply
+#   qvm-shutdown --wait debian-13-xfce-comms
+#   sudo qubesctl --skip-dom0 --targets=slack,zoom state.apply
+# Qube names are written out here: qubesctl renders top files without the
+# user file environment, so they cannot import comms/settings.jinja. Keep
+# them in step with that file.
+user:
+  dom0:
+    - comms.create
+  debian-13-xfce-comms:
+    - comms.template
+  slack:
+    - comms.appvm
+  zoom:
+    - comms.appvm

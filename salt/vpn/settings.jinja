@@ -1,0 +1,52 @@
+{#
+  Settings for the vpn formula: one Fedora template, the net qube sys-vpn, and the
+  disposable template vpn-disp, which reaches the network only through it.
+  Imported by every vpn/*.sls file.
+#}
+{% set vpn = {
+    'base_template': 'fedora-43-xfce',
+    'template': 'fedora-43-xfce-vpn',
+    'server': 'sys-vpn',
+    'appvms': {
+        'sys-vpn': {
+            'label': 'orange',
+            'netvm': 'sys-firewall',
+            'memory': 400,
+            'maxmem': 500,
+            'vcpus': 1,
+            'private_size': 0,
+            'provides_network': True,
+            'services': ['network-manager'],
+            'menu': ['xfce4-terminal.desktop'],
+            'utils': ['vpnImport'],
+        },
+        'vpn-disp': {
+            'label': 'red',
+            'netvm': 'sys-vpn',
+            'memory': 400,
+            'maxmem': 4000,
+            'vcpus': 2,
+            'private_size': 9663676416,
+            'template_for_dispvms': True,
+            'menu': ['xfce4-terminal.desktop', 'org.mozilla.firefox.desktop'],
+            'utils': ['vpnStart'],
+        },
+    },
+    'packages': [
+        'chromium',
+        'deluge',
+        'eog',
+        'nemo',
+        'wireguard-tools',
+    ],
+} %}
+{#
+  appvms: sys-vpn comes first, because vpn-disp needs it as its net qube. sys-vpn is
+  behind sys-firewall, which enforces its firewall rules; sys-net would not.
+  server: the qube that gets the WireGuard connections and the kill switch.
+  menu: the qube's whole app menu, as .desktop files. nemo is added when it is in
+  packages (see macros/menu.jinja).
+  utils: scripts from salt/files/bin to install in the AppVM.
+  memory and maxmem are in MB. private_size is in bytes (vpn-disp 9 GiB); it only
+  ever grows, and 0 leaves the volume at its default size.
+#}

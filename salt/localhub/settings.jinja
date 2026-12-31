@@ -16,8 +16,13 @@
     'private_size': 21474836480,
     'lan_cidr': '192.168.1.0/24',
     'allowed_hosts': ['github.com', 'galaxy.ansible.com'],
+    'menu': ['xfce4-terminal.desktop'],
     'packages': ['ansible', 'ansible-lint', 'yamllint', 'git', 'rsync',
-                 'openssh-client', 'sqlite3'],
+                 'openssh-client', 'sqlite3', 'nemo'],
     'home': '/home/user',
     'user': 'user',
 } %}
+{#
+  menu: the qube's whole app menu, as .desktop files. nemo is added because it is in
+  packages (see macros/menu.jinja).
+#}

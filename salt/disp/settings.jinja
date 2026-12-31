@@ -13,16 +13,14 @@
     'maxmem': 4000,
     'vcpus': 2,
     'qrexec_timeout': 200,
-    'menu': ['browserLaunch.desktop', 'printerConnect.desktop'],
-    'apps': ['printerConnect'],
+    'menu': ['browserLaunch.desktop', 'org.mozilla.firefox.desktop',
+             'xfce4-terminal.desktop'],
     'utils': ['printerConnect'],
 } %}
 {#
   memory and maxmem are in MB.
-  menu: .desktop files added to the qube's app menu, next to the ones already
-  there. disp.appvm installs browserLaunch.desktop.
-  apps: menu entries of our own, from salt/files/applications, to install in
-  fedora-disp. List them in menu too, and their scripts in utils.
+  menu: the qube's whole app menu, as .desktop files, and the menu of new
+  disposables. disp.appvm installs browserLaunch.desktop.
   utils: scripts from salt/files/bin to install in fedora-disp. The
   packages they use are in disp.template.
 #}

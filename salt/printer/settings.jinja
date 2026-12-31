@@ -1,0 +1,78 @@
+{#
+  Settings for the printer formula: one Debian template with Brother's printer and
+  scanner driver, and the AppVMs printer and scanner on it.
+  Imported by every printer/*.sls file.
+#}
+{% set printer = {
+    'base_template': 'debian-13-xfce',
+    'template': 'debian-13-xfce-printer',
+    'updates_proxy': 'http://127.0.0.1:8082',
+    'model': 'MFCL2710DW',
+    'address': '192.168.1.50',
+    'installer': 'linux-brprinter-installer-2.2.4-1',
+    'installer_url': 'https://download.brother.com/welcome/dlf006893',
+    'installer_sha256': '3340f9863774a5774c35ec929d14f08daf702496b567bdfc9baa2ce84a99c36f',
+    'scansnap_url': 'https://raw.githubusercontent.com/bjoern-vh/scansnap-linux/d717f3ffdda87083c92c7880727ffb6956329f8d/drivers/300_0C00.nal',
+    'scansnap_sha256': '0bedbbf4fedb46465562857ff9718e4cf2916246f06a5edb596192cead30aa0f',
+    'appvms': {
+        'printer': {
+            'label': 'orange',
+            'netvm': 'sys-firewall',
+            'memory': 500,
+            'maxmem': 2000,
+            'vcpus': 2,
+            'private_size': 0,
+            'services': ['cups'],
+            'menu': ['xfce4-terminal.desktop'],
+            'utils': ['appendPDF', 'doublePDF', 'img2pdf', 'printBro'],
+        },
+        'scanner': {
+            'label': 'orange',
+            'netvm': 'sys-firewall',
+            'memory': 500,
+            'maxmem': 3000,
+            'vcpus': 2,
+            'private_size': 21474836480,
+            'menu': ['xfce4-terminal.desktop'],
+            'utils': ['appendPDF', 'doublePDF', 'img2pdf', 'scanBro'],
+        },
+    },
+    'packages': [
+        'bc',
+        'cups',
+        'cups-client',
+        'curl',
+        'eog',
+        'evince',
+        'expect',
+        'gimp',
+        'imagemagick',
+        'lib32stdc++6',
+        'libimage-exiftool-perl',
+        'libsane1',
+        'libusb-0.1-4',
+        'nemo',
+        'pdfarranger',
+        'pdftk-java',
+        'qubes-usb-proxy',
+        'sane-utils',
+        'vim-gtk3',
+        'wget',
+        'xsane',
+    ],
+} %}
+{#
+  packages: lib32stdc++6 and libusb-0.1-4 are what Brother's installer would stop to
+  install, expect answers its questions, and qubes-usb-proxy is for the ScanSnap.
+  model and address: the network printer, which is also the Brother scanner.
+  installer_sha256: of the unpacked installer. The drivers it downloads are not
+  checked by anything.
+  scansnap_url: firmware for the ScanSnap S300, pinned to one commit. It is
+  Fujitsu's, so it is downloaded and not kept in this repo.
+  services: Qubes starts CUPS only in qubes where the cups service is on.
+  menu: the qube's whole app menu, as .desktop files. nemo is added when it is in
+  packages (see macros/menu.jinja).
+  utils: scripts from salt/files/bin to install in the AppVM.
+  memory and maxmem are in MB. private_size is in bytes (scanner 20 GiB); it only
+  ever grows, and 0 leaves the volume at its default size.
+#}

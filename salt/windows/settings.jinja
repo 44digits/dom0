@@ -1,0 +1,48 @@
+{#
+  Settings for the windows formula: one Debian template, and windows-support on it,
+  the net qube of the Windows qubes, with a Samba share for their files and text.
+  Imported by every windows/*.sls file.
+#}
+{% set windows = {
+    'base_template': 'debian-13-xfce',
+    'template': 'debian-13-xfce-windows',
+    'share': '/home/user/windows',
+    'appvms': {
+        'windows-support': {
+            'label': 'orange',
+            'netvm': 'sys-firewall',
+            'memory': 400,
+            'maxmem': 2000,
+            'vcpus': 2,
+            'private_size': 42949672960,
+            'provides_network': True,
+            'services': ['windows-share'],
+            'menu': ['xfce4-terminal.desktop', 'clipToWindows.desktop',
+                     'clipFromWindows.desktop', 'org.remmina.Remmina.desktop'],
+            'utils': ['clipToWindows', 'clipFromWindows'],
+            'apps': ['clipToWindows', 'clipFromWindows'],
+        },
+    },
+    'packages': [
+        'nemo',
+        'remmina',
+        'remmina-plugin-rdp',
+        'samba',
+        'smbclient',
+        'vim-gtk3',
+        'xclip',
+        'zenity',
+    ],
+} %}
+{#
+  share: the folder shared as "windows". clipToWindows and clipFromWindows have this
+  path written in them too.
+  services: windows-share is our own, and lets Samba start in this qube only.
+  menu: the qube's whole app menu, as .desktop files. nemo is added when it is in
+  packages (see macros/menu.jinja).
+  utils: scripts from salt/files/bin to install in the AppVM.
+  apps: menu entries of our own, from salt/files/applications. List them in menu
+  too, and their scripts in utils.
+  memory and maxmem are in MB. private_size is in bytes (40 GiB); it only ever
+  grows.
+#}

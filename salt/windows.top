@@ -1,0 +1,19 @@
+# windows: the template and windows-support, the net qube of Windows qubes.
+# Apply in this order (see salt/windows/create.sls):
+#   sudo qubesctl top.enable windows
+#   sudo qubesctl state.apply
+#   sudo qubesctl --skip-dom0 --targets=debian-13-xfce-windows state.apply
+#   qvm-shutdown --wait debian-13-xfce-windows
+#   sudo qubesctl --skip-dom0 --targets=windows-support state.apply
+#   qvm-shutdown --wait windows-support && qvm-start windows-support
+#   set the share's password, in windows-support: sudo smbpasswd -a user
+# Qube names are written out here: qubesctl renders top files without the
+# user file environment, so they cannot import windows/settings.jinja. Keep
+# them in step with that file.
+user:
+  dom0:
+    - windows.create
+  debian-13-xfce-windows:
+    - windows.template
+  windows-support:
+    - windows.appvm

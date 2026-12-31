@@ -15,10 +15,11 @@
     'desktop_maxmem': 8192,
     'desktop_vcpus': 4,
     'desktop_private_size': 42949672960,
-    'desktop_menu': ['nemo.desktop', 'org.qgis.qgis.desktop'],
+    'desktop_menu': ['org.qgis.qgis.desktop', 'xfce4-terminal.desktop'],
     'server_memory': 1024,
     'server_maxmem': 4096,
     'server_vcpus': 2,
+    'server_menu': ['xfce4-terminal.desktop'],
     'server_private_size': 42949672960,
     'pg_version': 17,
     'pg_port': 5432,
@@ -37,8 +38,9 @@
 {#
   pg_version must match the postgresql-NN-postgis-3 package (Debian 13: 17).
   uv_version: '' installs the latest release; set e.g. '0.9.5' to pin one.
-  desktop_menu: .desktop files added to the template's default app menu in
-  gis-desktop (list them with: qvm-appmenus --get-available
-  --i-understand-format-is-unstable debian-13-xfce-gis).
+  desktop_menu and server_menu: each qube's whole app menu, as .desktop files. nemo
+  is added because it is in packages (see macros/menu.jinja). List the template's
+  entries with: qvm-appmenus --get-available
+  --i-understand-format-is-unstable debian-13-xfce-gis
   Private sizes are in bytes (40 GiB); they only ever grow.
 #}

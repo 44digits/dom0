@@ -1,0 +1,23 @@
+#!/bin/bash
+#
+# clipFromWindows — run in windows-support.
+#
+# Puts the text of copypaste.txt in the share on this qube's clipboard, with Linux line
+# endings. Save the file in the Windows qube first.
+#
+# Usage: clipFromWindows
+# Requires: xclip, zenity
+#
+# Date: 2026.12.31
+#
+set -euo pipefail
+
+declare -r TEXT_FILE="/home/user/windows/copypaste.txt"   # as in salt/windows/settings.jinja
+
+if [[ ! -s "$TEXT_FILE" ]]; then
+    zenity --error --title="Clip from Windows" --text="copypaste.txt is empty." || true
+    exit 1
+fi
+# Notepad may start the file with a byte order mark
+sed -e '1s/^\xEF\xBB\xBF//' -e 's/\r$//' "$TEXT_FILE" | xclip -selection clipboard -i >/dev/null 2>&1
+zenity --notification --text="copypaste.txt is on the clipboard" || true

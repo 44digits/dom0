@@ -1,0 +1,49 @@
+{#
+  Settings for the comms formula: one Debian template, and the AppVMs slack and
+  zoom on it. Imported by every comms/*.sls file.
+#}
+{% set comms = {
+    'base_template': 'debian-13-xfce',
+    'template': 'debian-13-xfce-comms',
+    'updates_proxy': 'http://127.0.0.1:8082',
+    'zoom_version': '7.3.0.7663',
+    'zoom_sha256': '67ce3b2df8f4476793a89fce8a56b7810f98f4c57ef2946e23e43cd9602a7134',
+    'appvms': {
+        'slack': {
+            'label': 'orange',
+            'netvm': 'sys-firewall',
+            'memory': 1000,
+            'maxmem': 4000,
+            'vcpus': 2,
+            'private_size': 5368709120,
+            'menu': ['xfce4-terminal.desktop', 'slack.desktop',
+                     'firefox-esr.desktop'],
+        },
+        'zoom': {
+            'label': 'orange',
+            'netvm': 'sys-firewall',
+            'memory': 4000,
+            'maxmem': 0,
+            'vcpus': 6,
+            'virt_mode': 'hvm',
+            'private_size': 5368709120,
+            'menu': ['xfce4-terminal.desktop', 'firefox-esr.desktop'],
+        },
+    },
+    'packages': [
+        'curl',
+        'nemo',
+        'qubes-usb-proxy',
+        'vim-gtk3',
+    ],
+} %}
+{#
+  packages: qubes-usb-proxy is for a USB camera or headset.
+  zoom_version and zoom_sha256: change both together. Zoom publishes no checksum:
+  https://zoom.us/client/latest/zoom_amd64.deb leads to the newest version, and
+  the sha256 is that of the file fetched from there.
+  menu: the qube's whole app menu, as .desktop files. nemo is added when it is in
+  packages (see macros/menu.jinja). Zoom starts from a meeting link in Firefox.
+  memory and maxmem are in MB. maxmem 0 gives zoom a fixed amount, without memory
+  balancing. private_size is in bytes (5 GiB); it only ever grows.
+#}

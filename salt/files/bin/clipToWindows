@@ -1,0 +1,24 @@
+#!/bin/bash
+#
+# clipToWindows — run in windows-support.
+#
+# Writes the text on this qube's clipboard to copypaste.txt in the share, with Windows
+# line endings. Open that file in the Windows qube and copy from it.
+#
+# Usage: clipToWindows
+# Requires: xclip, zenity
+#
+# Date: 2026.12.31
+#
+set -euo pipefail
+
+declare -r TEXT_FILE="/home/user/windows/copypaste.txt"   # as in salt/windows/settings.jinja
+
+declare TEXT
+
+if ! TEXT=$(xclip -selection clipboard -o 2>/dev/null) || [[ -z "$TEXT" ]]; then
+    zenity --error --title="Clip to Windows" --text="There is no text on the clipboard." || true
+    exit 1
+fi
+printf '%s\n' "$TEXT" | sed 's/\r*$/\r/' >"$TEXT_FILE"
+zenity --notification --text="Clipboard written to copypaste.txt" || true

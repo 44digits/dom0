@@ -3,27 +3,8 @@
 #
 # Clones the disposable's template and creates fedora-disp on it. Existing
 # ones are kept; an existing fedora-disp is moved to this template and these
-# prefs: shut it down first. Also adds disp.menu to its app menu, which is the
-# menu for new disposables too.
-
-{#
-  menu-items holds the qube's whole menu, so start from its current list (as
-  set in the qube's Settings), or on a first build from the defaults it will
-  get from the template or base template, and add disp.menu. If no list is
-  found, leave the menu alone.
-#}
-{% set current = [] %}
-{% for vm, feature in [(disp.appvm, 'menu-items'),
-                       (disp.template, 'default-menu-items'),
-                       (disp.base_template, 'default-menu-items')] if not current %}
-{%   set result = salt['cmd.run_all']('qvm-features ' ~ vm ~ ' ' ~ feature,
-                                      python_shell=False, ignore_retcode=True) %}
-{%   if result.retcode == 0 %}{% do current.extend(result.stdout.split()) %}{% endif %}
-{% endfor %}
-{% set menu = [] %}
-{% for item in current + disp.menu if current %}
-{%   if item not in menu %}{% do menu.append(item) %}{% endif %}
-{% endfor %}
+# prefs: shut it down first. Also sets its app menu to disp.menu, which is
+# the menu for new disposables too.
 
 {{ disp.template }}:
   qvm.clone:
@@ -46,9 +27,7 @@
     - features:
       - set:
         - appmenus-dispvm: '1'
-{%- if menu %}
-        - menu-items: {{ menu | join(' ') }}
-{%- endif %}
+        - menu-items: {{ disp.menu | join(' ') }}
     - require:
       - qvm: {{ disp.template }}
 

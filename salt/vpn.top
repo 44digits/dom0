@@ -1,0 +1,20 @@
+# vpn: the VPN template, sys-vpn and the disposable template vpn-disp.
+# Apply in this order (see salt/vpn/create.sls):
+#   sudo qubesctl top.enable vpn
+#   sudo qubesctl state.apply
+#   sudo qubesctl --skip-dom0 --targets=fedora-43-xfce-vpn state.apply
+#   qvm-shutdown --wait fedora-43-xfce-vpn
+#   sudo qubesctl --skip-dom0 --targets=sys-vpn,vpn-disp state.apply
+#   qvm-shutdown --wait vpn-disp
+# Qube names are written out here: qubesctl renders top files without the
+# user file environment, so they cannot import vpn/settings.jinja. Keep
+# them in step with that file.
+user:
+  dom0:
+    - vpn.create
+  fedora-43-xfce-vpn:
+    - vpn.template
+  sys-vpn:
+    - vpn.appvm
+  vpn-disp:
+    - vpn.appvm

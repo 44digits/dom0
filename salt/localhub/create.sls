@@ -1,9 +1,10 @@
 {% from 'localhub/settings.jinja' import localhub %}
+{% from 'macros/menu.jinja' import menu_items %}
 # localhub.create — runs in dom0.
 #
 # Clones the template and creates the ansible-ctl AppVM that holds the
 # localhub Ansible repo, its SSH key, the Vault password and pulled backups.
-# Then grows its private volume and limits its network to the LAN, DNS and
+# Then sets its app menu, grows its private volume and limits its network to the LAN, DNS and
 # the hosts in allowed_hosts.
 
 {{ localhub.template }}:
@@ -23,6 +24,9 @@
       - maxmem: {{ localhub.maxmem }}
       - vcpus: {{ localhub.vcpus }}
       - qrexec_timeout: {{ localhub.qrexec_timeout }}
+    - features:
+      - set:
+        - menu-items: {{ menu_items(localhub.menu, localhub.packages) }}
     - require:
       - qvm: {{ localhub.template }}
 
@@ -32,6 +36,18 @@
     - name: qvm-volume extend {{ localhub.appvm }}:private {{ localhub.private_size }}
     - unless: test "$(qvm-volume info {{ localhub.appvm }}:private size)" -ge {{ localhub.private_size }}
     - require:
+      - qvm: {{ localhub.appvm }}
+
+# App menu entries live in the dom0 user's home, so qvm-appmenus runs as each
+# member of the qubes group. Apps the template does not have yet are skipped;
+# Qubes adds them when the template state installs them.
+{{ localhub.appvm }}-appmenus:
+  cmd.run:
+    - name: |
+        for u in $(getent group qubes | cut -d: -f4 | tr , ' '); do
+          runuser -u "$u" -- qvm-appmenus --update --force {{ localhub.appvm }}
+        done
+    - onchanges:
       - qvm: {{ localhub.appvm }}
 
 # Firewall: DNS, the LAN and allowed_hosts; everything else dropped.

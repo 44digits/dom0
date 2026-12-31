@@ -1,9 +1,0 @@
-#!/bin/bash
-# printer config
-#   set up user to allow config of printer settings
-# Date: 2026.12.27
-
-
-sudo passwd user
-sudo usermod -a -G lpadmin user
-firefox localhost:631 &

@@ -28,18 +28,23 @@ work from PATH or through a symlink.
 | `backup` | dom0, fedora-43-xfce-backup, backup (`backup.top`) | Creates the backup qube: template with rclone, fuse3, sshd, nemo and git; installs the scripts in `salt/backup/files/bin` (`mount-backup` and others) into `~/bin` and creates the mount folders in `~/mount` |
 | `localhub` | dom0, debian-13-xfce-ansible, ansible-ctl (`localhub.top`) | Creates the ansible-ctl qube for the localhub Ansible project: template packages, firewall, SSH key, Vault password, `~/bin/firstRun` setup script |
 | `gis` | dom0, debian-13-xfce-gis, gis-desktop, gis-server (`gis.top`) | Creates the GIS template (QGIS, GDAL, Docker, PostgreSQL/PostGIS, Python 3, uv, gvim, nemo) and two qubes: gis-server runs PostgreSQL with a `gis` PostGIS database, gis-desktop reaches it at `localhost:5432` over qrexec; both get the shared `userconfig` setup. Replaces `dom0/bin/qube_make_gis` |
-| `work` | dom0, debian-13-xfce-work, work (`work.top`) | Creates the work template (office, graphics, LaTeX and media tools; nemo actions; Claude Desktop from Anthropic's apt repo; a pinned WorkFlowy `.deb` and Workflowy MCP AppImage) and the work qube on it: green, 6 vCPUs, 6000 MB max memory, 40 GB private storage, network through sys-firewall |
+| `work` | dom0, debian-13-xfce-work, work, study (`work.top`) | Creates the work template (office, graphics, LaTeX and media tools; nemo actions; Claude Desktop from Anthropic's apt repo; a pinned WorkFlowy `.deb` and Workflowy MCP AppImage) and the work qube on it: green, 6 vCPUs, 6000 MB max memory, 40 GB private storage, network through sys-firewall. `study` is on the same template, with 10 GB |
 | `dev` | dom0, debian-13-xfce-dev, dev (`dev.top`) | Creates the dev template (Docker, git, GitHub CLI, AWS CLI, uv, chromium, gvim, sqlite3; nemo actions; Claude Desktop from Anthropic's apt repo) and the dev qube on it: yellow, 6 vCPUs, 12000 MB max memory, 20 GB private storage, network through sys-firewall. Docker images and volumes are kept across reboots |
-| `trusted` | dom0, debian-13-xfce-trusted, email, fin, gpg (`trusted.top`) | Creates the trusted template, for sensitive qubes: gnucash, pass, otpclient, gocryptfs, split GPG, PDF tools, gvim and the nemo actions. Creates three qubes on it: `email` (blue, network through sys-firewall), `fin` and `gpg` (purple, no network), each with its own list of VM utilities |
+| `trusted` | dom0, debian-13-xfce-trusted, email, files, fin, gpg (`trusted.top`) | Creates the trusted template, for sensitive qubes: gnucash, pass, otpclient, gocryptfs, split GPG, PDF tools, gvim and the nemo actions. Creates four qubes on it: `email` (blue, network through sys-firewall), `files` (blue, no network), `fin` and `gpg` (purple, no network), each with its own list of VM utilities |
 | `disp` | dom0, fedora-43-xfce-disp, fedora-disp (`disp.top`) | Creates the Fedora template and the disposable template `fedora-disp` used for browsing: red, 2 vCPUs, 4000 MB max memory, network through sys-firewall. Firefox comes from `firefox`; `browserLaunch` is added with an app menu entry, and can start Firefox without extensions for banking. Also gets `next-role` and `printerConnect` |
-| `firefox` | Templates (via `dev`, `disp`, `work`) | Not a qube: Firefox defaults (privacy, no telemetry or AI features except translation, blank home page and tabs, Google search) and the uBlock Origin, Privacy Badger and Print Edit WE extensions. Makes Firefox the default browser in Debian templates. Works in Debian and Fedora |
+| `firefox` | Templates (via `comms`, `dev`, `disp`, `media`, `vpn`, `work`) | Not a qube: Firefox defaults (privacy, no telemetry or AI features except translation, blank home page and tabs, Google search) and the uBlock Origin, Privacy Badger and Print Edit WE extensions. Makes Firefox the default browser in Debian templates. Works in Debian and Fedora |
 | `firefox.clean` | Disposable templates (via `disp`) | Not a qube: installs the policies `browserLaunch` uses to start Firefox without extensions in a new disposable |
-| `userconfig` | AppVMs (via `backup`, `dev`, `gis`, `localhub`, `trusted`, `work`) | Shared state, not a qube: the user setup every AppVM gets. Includes `dotfiles.vim` and `git`, and adds `alias rm='rm -i'` through a marked block in `~/.bashrc`. Include it from the AppVM state of each new qube |
+| `userconfig` | AppVMs (via every AppVM state except `disp` and `vpn-disp`) | Shared state, not a qube: the user setup every AppVM gets. Includes `dotfiles.vim` and `git`, and adds `alias rm='rm -i'` through a marked block in `~/.bashrc`. Include it from the AppVM state of each new qube |
 | `dotfiles.vim` | AppVMs (via `userconfig`) | Shared state, not a qube: installs `~/.vimrc`, `~/.gvimrc`, vim-plug and the vim plugins fugitive, surround and latex-live-preview, each pinned to a commit in `_vimrc`. The plugins come from GitHub, so a qube without network, git or vim does not get them |
 | `dotfiles.tmux` | AppVMs with tmux (not included anywhere yet) | Shared state, not a qube: installs `~/.tmux.conf`. `_screenrc` is kept in `salt/dotfiles/files/` but no state uses it yet |
 | `git` | AppVMs (via `userconfig`); no effect without git | Shared state, not a qube: shows the git branch and changes in the bash prompt, through a marked block in `~/.bashrc` |
-| `nemo` | Templates with nemo installed (via `backup`, `dev`, `gis`, `trusted`, `work`) | Adds the "Copy to VM" and "Move to VM" actions to nemo's right-click menu, makes list view the default and opens nemo with Ctrl+Alt+F; not a qube of its own |
-| `printer`, `vpn` | — | `files/` only; `init.sls` still to write |
+| `nemo` | Templates with nemo installed (via every formula except `disp` and `localhub`) | Adds the "Copy to VM" and "Move to VM" actions to nemo's right-click menu, makes list view the default and opens nemo with Ctrl+Alt+F; not a qube of its own |
+| `media` | dom0, debian-13-xfce-media, media, epub (`media.top`) | Creates the media template (Kodi, VLC, Calibre, a pinned FreeTube `.deb`) and two green qubes: `media`, with network and the names of machines on the home network, and `epub`, without network |
+| `comms` | dom0, debian-13-xfce-comms, slack, zoom (`comms.top`) | Creates the template with Slack, from its apt repo, and a pinned Zoom `.deb`, and two orange qubes with network |
+| `printer` | dom0, debian-13-xfce-printer, printer, scanner (`printer.top`) | Creates the template with CUPS, SANE, Brother's driver and the ScanSnap S300 firmware, and two orange qubes with network |
+| `vpn` | dom0, fedora-43-xfce-vpn, sys-vpn, vpn-disp (`vpn.top`) | Creates `sys-vpn`, a net qube with WireGuard and a kill switch, and the disposable template `vpn-disp`, which reaches the network only through it |
+| `windows` | dom0, debian-13-xfce-windows, windows-support (`windows.top`) | Creates `windows-support`, the net qube for Windows qubes, with a Samba share, Remmina and clipboard scripts |
+| `macros/` | — | Not a formula: `dom0.jinja` (clone a template, create an AppVM), `vm.jinja` (install utilities, menu entries and pinned downloads) and `menu.jinja` |
 
 ## Secrets
 
@@ -90,19 +95,25 @@ only the qubes they name.
 
 ### Create all templates and AppVMs
 
-If a `work`, `fedora-disp`, `email`, `fin` or `gpg` qube already exists, shut it
-down first: it is kept, with its data, and moved to the new template. An older `dev`
-and its template are renamed instead: see [dev](#dev).
+Back up and rename older qubes and templates with the same names first (see
+[dev](#dev)). `comms`, `media`, `printer`, `trusted`, `vpn`, `windows` and `work` check
+this: they fail without touching the older one. The other formulas do not: they
+keep an older qube, with its data, and move it to their template.
 
 Enable every formula, then create the templates and qubes from dom0:
 
 ```bash
 sudo qubesctl top.enable backup
+sudo qubesctl top.enable comms
 sudo qubesctl top.enable dev
 sudo qubesctl top.enable disp
 sudo qubesctl top.enable gis
 sudo qubesctl top.enable localhub
+sudo qubesctl top.enable media
+sudo qubesctl top.enable printer
 sudo qubesctl top.enable trusted
+sudo qubesctl top.enable vpn
+sudo qubesctl top.enable windows
 sudo qubesctl top.enable work
 sudo qubesctl state.apply
 ```
@@ -110,21 +121,20 @@ sudo qubesctl state.apply
 Set up the templates and shut them down, so the AppVMs start with the result:
 
 ```bash
-sudo qubesctl --skip-dom0 --targets=fedora-43-xfce-backup,debian-13-xfce-dev,fedora-43-xfce-disp,debian-13-xfce-gis,debian-13-xfce-ansible,debian-13-xfce-trusted,debian-13-xfce-work state.apply
-qvm-shutdown --wait fedora-43-xfce-backup debian-13-xfce-dev fedora-43-xfce-disp debian-13-xfce-gis debian-13-xfce-ansible debian-13-xfce-trusted debian-13-xfce-work
+sudo qubesctl --skip-dom0 --targets=fedora-43-xfce-backup,debian-13-xfce-dev,fedora-43-xfce-disp,debian-13-xfce-gis,debian-13-xfce-ansible,debian-13-xfce-media,debian-13-xfce-comms,debian-13-xfce-printer,debian-13-xfce-trusted,fedora-43-xfce-vpn,debian-13-xfce-windows,debian-13-xfce-work state.apply
+qvm-shutdown --wait fedora-43-xfce-backup debian-13-xfce-dev fedora-43-xfce-disp debian-13-xfce-gis debian-13-xfce-ansible debian-13-xfce-media debian-13-xfce-comms debian-13-xfce-printer debian-13-xfce-trusted fedora-43-xfce-vpn debian-13-xfce-windows debian-13-xfce-work
 ```
 
-Apply dom0 again to fill in gis-desktop's app menu, then set up the AppVMs:
+Set up the AppVMs:
 
 ```bash
-sudo qubesctl state.apply
-sudo qubesctl --skip-dom0 --targets=backup,dev,fedora-disp,gis-desktop,gis-server,ansible-ctl,email,fin,gpg,work state.apply
+sudo qubesctl --skip-dom0 --targets=backup,dev,fedora-disp,gis-desktop,gis-server,ansible-ctl,media,epub,slack,zoom,printer,scanner,email,files,fin,gpg,sys-vpn,vpn-disp,windows-support,work,study state.apply
 ```
 
-Shut down `fedora-disp`, so new disposables get the result:
+Shut down `fedora-disp` and `vpn-disp`, so new disposables get the result:
 
 ```bash
-qvm-shutdown --wait fedora-disp
+qvm-shutdown --wait fedora-disp vpn-disp
 ```
 
 Restart the GIS qubes and apply gis-server again to create its database:
@@ -134,8 +144,8 @@ qvm-shutdown --wait gis-desktop gis-server
 sudo qubesctl --skip-dom0 --targets=gis-server state.apply
 ```
 
-Then do the manual steps under [backup](#backup), [gis](#gis) and
-[localhub](#localhub).
+Then do the manual steps under [backup](#backup), [gis](#gis), [localhub](#localhub),
+[vpn](#vpn) and [windows](#windows).
 
 ### Update all templates and AppVMs
 
@@ -150,15 +160,15 @@ Apply them to dom0, the templates and the AppVMs:
 
 ```bash
 sudo qubesctl state.apply
-sudo qubesctl --skip-dom0 --targets=fedora-43-xfce-backup,debian-13-xfce-dev,fedora-43-xfce-disp,debian-13-xfce-gis,debian-13-xfce-ansible,debian-13-xfce-trusted,debian-13-xfce-work state.apply
-sudo qubesctl --skip-dom0 --targets=backup,dev,fedora-disp,gis-desktop,gis-server,ansible-ctl,email,fin,gpg,work state.apply
+sudo qubesctl --skip-dom0 --targets=fedora-43-xfce-backup,debian-13-xfce-dev,fedora-43-xfce-disp,debian-13-xfce-gis,debian-13-xfce-ansible,debian-13-xfce-media,debian-13-xfce-comms,debian-13-xfce-printer,debian-13-xfce-trusted,fedora-43-xfce-vpn,debian-13-xfce-windows,debian-13-xfce-work state.apply
+sudo qubesctl --skip-dom0 --targets=backup,dev,fedora-disp,gis-desktop,gis-server,ansible-ctl,media,epub,slack,zoom,printer,scanner,email,files,fin,gpg,sys-vpn,vpn-disp,windows-support,work,study state.apply
 ```
 
 The formulas install missing packages but do not upgrade installed ones. To
 upgrade the packages, use the Qubes Update tool or:
 
 ```bash
-sudo qubes-vm-update --targets=fedora-43-xfce-backup,debian-13-xfce-dev,fedora-43-xfce-disp,debian-13-xfce-gis,debian-13-xfce-ansible,debian-13-xfce-trusted,debian-13-xfce-work
+sudo qubes-vm-update --targets=fedora-43-xfce-backup,debian-13-xfce-dev,fedora-43-xfce-disp,debian-13-xfce-gis,debian-13-xfce-ansible,debian-13-xfce-media,debian-13-xfce-comms,debian-13-xfce-printer,debian-13-xfce-trusted,fedora-43-xfce-vpn,debian-13-xfce-windows,debian-13-xfce-work
 ```
 
 Restart running AppVMs, and shut down `fedora-disp`, to pick up template changes.
@@ -199,6 +209,27 @@ sudo qubesctl --skip-dom0 --targets=fedora-43-xfce-backup state.apply
 sudo qubesctl --skip-dom0 --targets=backup state.apply
 sudo qubes-vm-update --targets=fedora-43-xfce-backup
 ```
+
+### comms
+
+Template `debian-13-xfce-comms`, AppVMs `slack` and `zoom`. Sign in by hand after the
+first build.
+
+**Create**
+
+```bash
+sudo qubesctl top.enable comms
+sudo qubesctl state.apply
+sudo qubesctl --skip-dom0 --targets=debian-13-xfce-comms state.apply
+qvm-shutdown --wait debian-13-xfce-comms
+sudo qubesctl --skip-dom0 --targets=slack,zoom state.apply
+```
+
+**Update:** the same commands without the first, then
+`sudo qubes-vm-update --targets=debian-13-xfce-comms`.
+
+Slack upgrades with the template. Zoom does not: change `zoom_version` and `zoom_sha256`
+in `salt/comms/settings.jinja`, then apply the template again.
 
 ### dev
 
@@ -300,10 +331,8 @@ Run `next-role` in a disposable to open the next-role web app in Firefox. It
 connects to port 8000 of the qube named in dom0's policy, so dom0 needs a
 `qubes.ConnectTCP +8000` rule for `@default` with that qube as the target.
 
-To print from a disposable, first open Connect Printer from the menu of that
-disposable (`disp1234`), or run `printerConnect` in a terminal in it. Opened from the
-`fedora-disp` menu, it starts a new disposable instead, which does not help the one
-you have open. It connects to the `printer` qube until the disposable is closed. The list of VM
+To print from a disposable, first run `printerConnect` in a terminal opened from the
+menu of that disposable (`disp1234`). It connects to the `printer` qube until the disposable is closed. The list of VM
 utilities is `utils` in `salt/disp/settings.jinja`.
 
 Each new browsing disposable downloads the extensions from addons.mozilla.org,
@@ -338,7 +367,7 @@ Template `debian-13-xfce-gis`, AppVMs `gis-desktop` and `gis-server`.
 
 **Create**
 
-The second dom0 apply fills in gis-desktop's app menu. The restart turns on
+The restart turns on
 gis-server's persistent PostgreSQL folders, and the last apply creates the
 database.
 
@@ -347,7 +376,6 @@ sudo qubesctl top.enable gis
 sudo qubesctl state.apply
 sudo qubesctl --skip-dom0 --targets=debian-13-xfce-gis state.apply
 qvm-shutdown --wait debian-13-xfce-gis
-sudo qubesctl state.apply
 sudo qubesctl --skip-dom0 --targets=gis-desktop,gis-server state.apply
 qvm-shutdown --wait gis-desktop gis-server
 sudo qubesctl --skip-dom0 --targets=gis-server state.apply
@@ -395,23 +423,73 @@ sudo qubesctl --skip-dom0 --targets=ansible-ctl state.apply
 sudo qubes-vm-update --targets=debian-13-xfce-ansible
 ```
 
+### media
+
+Template `debian-13-xfce-media`, AppVMs `media` and `epub`. `hosts` in
+`salt/media/settings.jinja` lists the machines on the home network that `media` knows by
+name.
+
+**Create**
+
+```bash
+sudo qubesctl top.enable media
+sudo qubesctl state.apply
+sudo qubesctl --skip-dom0 --targets=debian-13-xfce-media state.apply
+qvm-shutdown --wait debian-13-xfce-media
+sudo qubesctl --skip-dom0 --targets=media,epub state.apply
+```
+
+**Update:** the same commands without the first, then
+`sudo qubes-vm-update --targets=debian-13-xfce-media`.
+
+FreeTube does not upgrade with the template: change `freetube_version` and
+`freetube_sha256`, then apply the template again. New versions are on
+<https://freetubeapp.io/#download>.
+
+### printer
+
+Template `debian-13-xfce-printer`, AppVMs `printer` and `scanner`. The template state
+downloads Brother's installer and answers its questions with
+`salt/printer/files/install-brother.exp`, which accepts Brother's licence for you: read it
+once first. The model and address are in `salt/printer/settings.jinja`.
+
+**Create**
+
+```bash
+sudo qubesctl top.enable printer
+sudo qubesctl state.apply
+sudo qubesctl --skip-dom0 --targets=debian-13-xfce-printer state.apply
+qvm-shutdown --wait debian-13-xfce-printer
+sudo qubesctl --skip-dom0 --targets=printer,scanner state.apply
+```
+
+**Update:** the same commands without the first, then
+`sudo qubes-vm-update --targets=debian-13-xfce-printer`.
+
+Other qubes print through [`printerConnect`](#work), once `dom0-setup` has added its rule.
+In `scanner`, start `scanBro` in `~/scans` for the Brother. For the ScanSnap S300, attach it
+to `scanner` with the devices icon in dom0, then use `xsane` or `scanimage`.
+
+If the driver fails, its log is `/var/cache/brother-driver/install.log` in the template.
+
 ### App menus
 
-In `backup`, `dev`, `trusted` and `work`, `menu` in `settings.jinja` is the qube's whole
-app menu: applying the formula in dom0 replaces what is there, also entries added in the
+`menu` in each formula's `settings.jinja` (`desktop_menu` and `server_menu` in `gis`) is
+the qube's whole app menu: applying the formula in dom0 replaces what is there, also entries added in the
 qube's Settings. nemo is added by itself when the template installs it
 (`salt/macros/menu.jinja`), and Qubes always adds the qube's Settings.
 
 ### trusted
 
-Template `debian-13-xfce-trusted`, AppVMs `email`, `fin` and `gpg`. The packages
-are listed in `salt/trusted/settings.jinja`. All three qubes get the shared
+Template `debian-13-xfce-trusted`, AppVMs `email`, `files`, `fin` and `gpg`. The packages
+are listed in `salt/trusted/settings.jinja`. All four qubes get the shared
 `userconfig` setup, this [app menu](#app-menus) and these utilities in
 `/usr/local/bin`:
 
 | Qube | Network | App menu | Utilities |
 | --- | --- | --- | --- |
 | `email` | sys-firewall | terminal, Thunderbird, nemo | `appendPDF`, `doublePDF`, `img2pdf` |
+| `files` | none | terminal, nemo | `appendPDF`, `doublePDF`, `img2pdf` |
 | `fin` | none | terminal, GnuCash, nemo | `appendPDF`, `doublePDF`, `img2pdf`, `mntv`, `setCardinfo`, `getCardinfo`, `randomChars.py` |
 | `gpg` | none | terminal, OTPClient, nemo | `appendPDF`, `doublePDF`, `img2pdf` |
 
@@ -469,7 +547,7 @@ sudo qubesctl top.enable trusted
 sudo qubesctl state.apply
 sudo qubesctl --skip-dom0 --targets=debian-13-xfce-trusted state.apply
 qvm-shutdown --wait debian-13-xfce-trusted
-sudo qubesctl --skip-dom0 --targets=email,fin,gpg state.apply
+sudo qubesctl --skip-dom0 --targets=email,files,fin,gpg state.apply
 ```
 
 To move another existing qube to the template, shut the qube down, then in dom0:
@@ -483,9 +561,82 @@ qvm-prefs <qube> template debian-13-xfce-trusted
 ```bash
 sudo qubesctl state.apply
 sudo qubesctl --skip-dom0 --targets=debian-13-xfce-trusted state.apply
-sudo qubesctl --skip-dom0 --targets=email,fin,gpg state.apply
+sudo qubesctl --skip-dom0 --targets=email,files,fin,gpg state.apply
 sudo qubes-vm-update --targets=debian-13-xfce-trusted
 ```
+
+### vpn
+
+Template `fedora-43-xfce-vpn`, net qube `sys-vpn`, disposable template `vpn-disp`.
+
+**Create**
+
+```bash
+sudo qubesctl top.enable vpn
+sudo qubesctl state.apply
+sudo qubesctl --skip-dom0 --targets=fedora-43-xfce-vpn state.apply
+qvm-shutdown --wait fedora-43-xfce-vpn
+sudo qubesctl --skip-dom0 --targets=sys-vpn,vpn-disp state.apply
+qvm-shutdown --wait vpn-disp
+```
+
+**Update:** the same commands without the first, then
+`sudo qubes-vm-update --targets=fedora-43-xfce-vpn`.
+
+The first time, the `sys-vpn` state ends with an error that there is no WireGuard config.
+Put one there for each country, as root, mode 600, in `/rw/config/vpn/`, such as
+`bulgaria.conf`, and apply `sys-vpn` again. Each becomes a connection with the name of its
+file (15 characters at most). They do not start by themselves: pick one from the network
+icon of `sys-vpn`.
+
+Two things keep traffic from going around the VPN. Salt sets the first: `sys-vpn` drops
+whatever its qubes send outside the tunnel. Set the second by hand in dom0, so that
+`sys-vpn` itself can only reach the VPN server, with the address from `Endpoint` in the
+config:
+
+```bash
+qvm-firewall sys-vpn reset
+qvm-firewall sys-vpn add accept dsthost=<endpoint address>
+qvm-firewall sys-vpn del --rule-no 0
+```
+
+Test it in a disposable on `vpn-disp`: run `vpnStart` in a terminal, which opens Firefox,
+nemo and deluge. The page in Firefox must show the VPN's address, and with the VPN disconnected nothing may load.
+
+### windows
+
+Template `debian-13-xfce-windows`, AppVM `windows-support`: the net qube of the Windows
+qubes. Its Samba share, `windows`, is the folder `~/windows`.
+
+**Create**
+
+```bash
+sudo qubesctl top.enable windows
+sudo qubesctl state.apply
+sudo qubesctl --skip-dom0 --targets=debian-13-xfce-windows state.apply
+qvm-shutdown --wait debian-13-xfce-windows
+sudo qubesctl --skip-dom0 --targets=windows-support state.apply
+```
+
+**Update:** the same commands without the first, then
+`sudo qubes-vm-update --targets=debian-13-xfce-windows`.
+
+By hand, after the first build: restart `windows-support`, then set the share's password in
+it. A password set before the restart is lost.
+
+```bash
+sudo smbpasswd -a user
+```
+
+For each Windows qube:
+
+1. In dom0, set its net qube: `qvm-prefs <windows qube> netvm windows-support`
+2. In Windows, run `Set-QubesNetwork.ps1` with the addresses of both qubes. It is in the
+   share's `setup` folder, which Windows can read but not change.
+
+Text goes through `copypaste.txt` in the share: Clip to Windows and Clip from Windows in the
+app menu copy between it and the clipboard of `windows-support`. Treat files that come out of
+the share as untrusted.
 
 ### work
 
@@ -496,17 +647,20 @@ the VM utilities `appendPDF`, `doublePDF`, `img2pdf` and `printerConnect` in
 The [app menu](#app-menus) has Start Work Apps (`startUp`), terminal, Firefox, Claude
 Desktop, Connect Printer (`printerConnect`) and nemo.
 
+`study` is a second AppVM on this template, for browsing and Remmina: terminal, Firefox,
+Remmina and nemo in its menu, and the three PDF utilities.
+
 **Create**
 
-If a `work` qube already exists, shut it down first: it is kept, with its data,
-and moved to the new template.
+An older `work` or `study` on another template is not touched: back it up and rename it
+first.
 
 ```bash
 sudo qubesctl top.enable work
 sudo qubesctl state.apply
 sudo qubesctl --skip-dom0 --targets=debian-13-xfce-work state.apply
 qvm-shutdown --wait debian-13-xfce-work
-sudo qubesctl --skip-dom0 --targets=work state.apply
+sudo qubesctl --skip-dom0 --targets=work,study state.apply
 ```
 
 **Update**
@@ -514,7 +668,7 @@ sudo qubesctl --skip-dom0 --targets=work state.apply
 ```bash
 sudo qubesctl state.apply
 sudo qubesctl --skip-dom0 --targets=debian-13-xfce-work state.apply
-sudo qubesctl --skip-dom0 --targets=work state.apply
+sudo qubesctl --skip-dom0 --targets=work,study state.apply
 sudo qubes-vm-update --targets=debian-13-xfce-work
 ```
 

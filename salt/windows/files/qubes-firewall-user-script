@@ -1,0 +1,13 @@
+#!/bin/sh
+#
+# Managed by salt (windows.appvm). Runs in windows-support each time the Qubes firewall
+# starts.
+#
+# Lets the qubes behind this one (interface group 2) reach the Samba share.
+#
+# Date: 2026.12.31
+#
+set -e
+
+nft flush chain ip qubes custom-input
+nft add rule ip qubes custom-input iifgroup 2 tcp dport 445 accept

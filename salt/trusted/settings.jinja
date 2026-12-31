@@ -1,6 +1,6 @@
 {#
   Settings for the trusted formula: one Debian template for sensitive qubes,
-  and the AppVMs built on it: email, fin and gpg.
+  and the AppVMs built on it: email, files, fin and gpg.
   Imported by every trusted/*.sls file.
 #}
 {% set trusted = {
@@ -16,6 +16,16 @@
             'vcpus': 4,
             'private_size': 16106127360,
             'menu': ['xfce4-terminal.desktop', 'thunderbird.desktop'],
+            'utils': ['appendPDF', 'doublePDF', 'img2pdf'],
+        },
+        'files': {
+            'label': 'blue',
+            'netvm': '',
+            'memory': 400,
+            'maxmem': 800,
+            'vcpus': 1,
+            'private_size': 161061273600,
+            'menu': ['xfce4-terminal.desktop'],
             'utils': ['appendPDF', 'doublePDF', 'img2pdf'],
         },
         'fin': {
@@ -73,8 +83,8 @@
   img2pdf, vim-gtk3 for the vim config, and pinentry-gnome3 so the gpg qube can
   ask for a key's passphrase in a window: split GPG has no terminal to ask in.
   netvm: '' means no network.
-  memory and maxmem are in MB. private_size is in bytes (email 15 GiB, fin
-  5 GiB) and only ever grows; 0 leaves the volume at its current or default size.
+  memory and maxmem are in MB. private_size is in bytes (email 15 GiB,
+  files 150 GiB, fin 5 GiB) and only ever grows; 0 leaves the volume at its current or default size.
   gpg_autoaccept: split GPG key qube: seconds a yes to a qube's request to use
   the keys lasts (10800 is 3 hours; the Qubes default is 300).
   pass_store: folder pass keeps its entries in, if not ~/.password-store. fin's is

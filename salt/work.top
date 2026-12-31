@@ -1,10 +1,10 @@
-# work: the work template and the work qube.
+# work: the work template and the work and study qubes.
 # Apply in this order (see salt/work/create.sls):
 #   sudo qubesctl top.enable work
 #   sudo qubesctl state.apply
 #   sudo qubesctl --skip-dom0 --targets=debian-13-xfce-work state.apply
 #   qvm-shutdown --wait debian-13-xfce-work
-#   sudo qubesctl --skip-dom0 --targets=work state.apply
+#   sudo qubesctl --skip-dom0 --targets=work,study state.apply
 # Qube names are written out here: qubesctl renders top files without the
 # user file environment, so they cannot import work/settings.jinja. Keep
 # them in step with that file.
@@ -14,4 +14,6 @@ user:
   debian-13-xfce-work:
     - work.template
   work:
+    - work.appvm
+  study:
     - work.appvm

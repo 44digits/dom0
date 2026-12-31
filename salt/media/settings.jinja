@@ -1,0 +1,68 @@
+{#
+  Settings for the media formula: one Debian template, and the AppVMs media
+  (video and music) and epub (books) on it. Imported by every media/*.sls file.
+#}
+{% set media = {
+    'base_template': 'debian-13-xfce',
+    'template': 'debian-13-xfce-media',
+    'updates_proxy': 'http://127.0.0.1:8082',
+    'freetube_version': '0.26.1',
+    'freetube_sha256': '43312993944414c2bb96231268b557d11c9b13d56c0899de1fe60b0cc80ce398',
+    'appvms': {
+        'media': {
+            'label': 'green',
+            'netvm': 'sys-firewall',
+            'memory': 1024,
+            'maxmem': 8192,
+            'vcpus': 6,
+            'private_size': 64424509440,
+            'menu': ['xfce4-terminal.desktop', 'firefox-esr.desktop',
+                     'freetube.desktop', 'vlc.desktop'],
+            'utils': [],
+            'hosts': {
+                'plum': '192.168.1.35',
+                'khormaloo': '192.168.1.40',
+            },
+        },
+        'epub': {
+            'label': 'green',
+            'netvm': '',
+            'memory': 500,
+            'maxmem': 2000,
+            'vcpus': 1,
+            'private_size': 53687091200,
+            'menu': ['xfce4-terminal.desktop', 'calibre-gui.desktop'],
+            'utils': ['appendPDF', 'doublePDF', 'img2pdf', 'randomChars.py'],
+        },
+    },
+    'packages': [
+        'bc',
+        'calibre',
+        'chromium',
+        'curl',
+        'eog',
+        'ffmpeg',
+        'imagemagick',
+        'kodi',
+        'libavcodec-extra',
+        'nemo',
+        'pdftk-java',
+        'rsync',
+        'vim-gtk3',
+        'vlc',
+    ],
+} %}
+{#
+  packages: bc, imagemagick and pdftk-java are there for the PDF scripts in
+  utils, vim-gtk3 for the vim config. Kodi is installed but not in the menu.
+  freetube_version and freetube_sha256: change both together. New versions are on
+  https://freetubeapp.io/#download, which links to the _amd64.deb files on
+  https://github.com/FreeTubeApp/FreeTube/releases, where the sha256 is shown.
+  menu: the qube's whole app menu, as .desktop files. nemo is added when it is in
+  packages (see macros/menu.jinja).
+  utils: scripts from salt/files/bin to install in the AppVM.
+  hosts: names for machines on the home network, added to /etc/hosts at each start.
+  netvm: '' means no network.
+  memory and maxmem are in MB. private_size is in bytes (media 60 GiB, epub
+  50 GiB); it only ever grows.
+#}

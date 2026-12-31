@@ -1,27 +1,44 @@
 {#
-  Settings for the work formula: one Debian template and the work AppVM.
+  Settings for the work formula: one Debian template, and the AppVMs
+  work and study on it.
   Imported by every work/*.sls file.
 #}
 {% set work = {
     'base_template': 'debian-13-xfce',
     'template': 'debian-13-xfce-work',
-    'appvm': 'work',
-    'label': 'green',
-    'netvm': 'sys-firewall',
-    'memory': 900,
-    'maxmem': 6000,
-    'vcpus': 6,
-    'qrexec_timeout': 200,
-    'private_size': 42949672960,
+    'appvms': {
+        'work': {
+            'label': 'green',
+            'netvm': 'sys-firewall',
+            'memory': 900,
+            'maxmem': 6000,
+            'vcpus': 6,
+            'private_size': 42949672960,
+            'menu': ['startUp.desktop', 'xfce4-terminal.desktop',
+                     'firefox-esr.desktop', 'com.anthropic.Claude.desktop',
+                     'printerConnect.desktop'],
+            'apps': ['startUp', 'printerConnect'],
+            'utils': ['appendPDF', 'doublePDF', 'img2pdf', 'printerConnect',
+                      'startUp'],
+        },
+        'study': {
+            'label': 'green',
+            'netvm': 'sys-firewall',
+            'memory': 1000,
+            'maxmem': 6000,
+            'vcpus': 6,
+            'private_size': 10737418240,
+            'menu': ['xfce4-terminal.desktop', 'firefox-esr.desktop',
+                     'org.remmina.Remmina.desktop'],
+            'apps': [],
+            'utils': ['appendPDF', 'doublePDF', 'img2pdf'],
+        },
+    },
     'updates_proxy': 'http://127.0.0.1:8082',
     'workflowy_version': '4.3.2612241227',
     'workflowy_sha256': 'de4837c9c4846b5b3518111f85f420ed8f15f3f1ce35bb2870f58fa377ffc8ed',
     'workflowy_mcp_version': '1.5.7',
     'workflowy_mcp_sha256': '71f0c86f6020488c6ca7e83205bc8cd992f86ea266349ddff0c93961d64476d6',
-    'menu': ['startUp.desktop', 'xfce4-terminal.desktop', 'firefox-esr.desktop',
-             'com.anthropic.Claude.desktop', 'printerConnect.desktop'],
-    'apps': ['printerConnect'],
-    'utils': ['appendPDF', 'doublePDF', 'img2pdf', 'printerConnect'],
     'packages': [
         'audacity',
         'bc',
@@ -46,6 +63,8 @@
         'pitivi',
         'python3-pip',
         'python3-venv',
+        'remmina',
+        'remmina-plugin-rdp',
         'rsync',
         'texlive',
         'texlive-fonts-extra',
@@ -77,7 +96,7 @@
   (WorkFlowy-amd64.deb, the file https://workflowy.com/download/ links to).
   workflowy_mcp_version and workflowy_mcp_sha256: the same, for the _amd64
   AppImage in https://github.com/rodolfo-terriquez/workflowy-local-mcp/releases
-  netvm: gives work network access. Set '' for no network.
-  memory and maxmem are in MB. private_size is in bytes (40 GiB); it only
-  ever grows.
+  netvm: '' means no network.
+  memory and maxmem are in MB. private_size is in bytes (work 40 GiB, study
+  10 GiB); it only ever grows.
 #}

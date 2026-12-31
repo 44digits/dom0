@@ -8,7 +8,7 @@
 # or git: the dotfiles are unused and the prompt stays as it was.
 #
 # Not here: nemo is set up in the template (see nemo), and the VM utilities
-# are chosen per qube from salt/files/bin (see work.utils).
+# are chosen per qube from salt/files/bin (see work.appvms).
 #
 # Only the marked block in ~/.bashrc is managed: edit it here, not in the
 # qube. The rest of the file is left alone.

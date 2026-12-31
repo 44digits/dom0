@@ -1,0 +1,19 @@
+# printer: the printer template and the printer and scanner qubes.
+# Apply in this order (see salt/printer/create.sls):
+#   sudo qubesctl top.enable printer
+#   sudo qubesctl state.apply
+#   sudo qubesctl --skip-dom0 --targets=debian-13-xfce-printer state.apply
+#   qvm-shutdown --wait debian-13-xfce-printer
+#   sudo qubesctl --skip-dom0 --targets=printer,scanner state.apply
+# Qube names are written out here: qubesctl renders top files without the
+# user file environment, so they cannot import printer/settings.jinja. Keep
+# them in step with that file.
+user:
+  dom0:
+    - printer.create
+  debian-13-xfce-printer:
+    - printer.template
+  printer:
+    - printer.appvm
+  scanner:
+    - printer.appvm
