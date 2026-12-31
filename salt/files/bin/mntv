@@ -2,13 +2,15 @@
 #
 # mntv
 #
-# mount the vault, wait, then clean up and unmount it. GnuCash keeps its data
-# outside the vault, in ~/gnuCash, so it is not handled here.
+# mount the vault and wait. Then make its files private, offer to delete its
+# trash, and unmount it. GnuCash keeps its data outside the vault, in ~/gnuCash,
+# so it is not handled here.
 #
 # Date: 2026.12.30
 #
 
 declare -r VAULT="/home/user/vault"
+declare -a TRASH
 declare X
 
 echo "Mounting vault"
@@ -23,11 +25,16 @@ mount | grep user
 echo -e "\nWaiting...\n"
 read -r X
 
-echo "Cleanup? (Y/n)"
-read -r X || X="n"
+echo "Setting permissions"
+find "$VAULT" -type d -exec chmod 700 '{}' + \
+    && find "$VAULT" -type f -exec chmod 600 '{}' + \
+    || echo "WARNING: some permissions were not set"
 
-if [[ "$X" != "n" ]]; then
-    "$VAULT/delPerm" || echo "WARNING: cleanup failed"
+# the vault's own trash folders; rm asks before it deletes them
+shopt -s nullglob
+TRASH=("$VAULT"/.Trash*)
+if [[ ${#TRASH[@]} -gt 0 ]]; then
+    rm -rI -- "${TRASH[@]}" || echo "WARNING: trash not deleted"
 fi
 
 echo -e "\nUnmounting vault"
