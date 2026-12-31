@@ -35,8 +35,9 @@ nemo-compile-schemas:
       - file: /usr/share/glib-2.0/schemas/30_nemo.gschema.override
 
 # Xfce copies its default shortcuts into the home directory at the first
-# login, so this only reaches qubes that have not been started yet. In an
-# existing qube, run once as the user:
+# login, so this only reaches qubes that have not been started yet. A home that
+# already has ~/.config/xfce4 keeps its own shortcut: delete that folder from a
+# backup before restoring it, or run once as the user:
 #   xfconf-query -c xfce4-keyboard-shortcuts -p '/commands/custom/<Primary><Alt>f' -n -t string -s nemo
 nemo-keyboard-shortcut:
   file.replace:
