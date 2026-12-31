@@ -1,29 +1,11 @@
 {% from 'work/settings.jinja' import work %}
+{% from 'macros/menu.jinja' import menu_items %}
 # work.create — runs in dom0.
 #
 # Clones the work template, creates the work AppVM on it and grows its
 # private volume. If a qube named work already exists it is kept, with its
 # data, and moved to this template and these prefs: shut it down first.
-# Also adds work.menu to the qube's app menu.
-
-{#
-  menu-items holds the qube's whole menu, so start from its current list (as
-  set in the qube's Settings), or on a first build from the defaults it will
-  get from the template or base template, and add work.menu. If no list is
-  found, leave the menu alone.
-#}
-{% set current = [] %}
-{% for vm, feature in [(work.appvm, 'menu-items'),
-                       (work.template, 'default-menu-items'),
-                       (work.base_template, 'default-menu-items')] if not current %}
-{%   set result = salt['cmd.run_all']('qvm-features ' ~ vm ~ ' ' ~ feature,
-                                      python_shell=False, ignore_retcode=True) %}
-{%   if result.retcode == 0 %}{% do current.extend(result.stdout.split()) %}{% endif %}
-{% endfor %}
-{% set menu = [] %}
-{% for item in current + work.menu if current %}
-{%   if item not in menu %}{% do menu.append(item) %}{% endif %}
-{% endfor %}
+# Also sets the qube's app menu to work.menu.
 
 {{ work.template }}:
   qvm.clone:
@@ -42,11 +24,9 @@
       - maxmem: {{ work.maxmem }}
       - vcpus: {{ work.vcpus }}
       - qrexec_timeout: {{ work.qrexec_timeout }}
-{%- if menu %}
     - features:
       - set:
-        - menu-items: {{ menu | join(' ') }}
-{%- endif %}
+        - menu-items: {{ menu_items(work.menu, work.packages) }}
     - require:
       - qvm: {{ work.template }}
 

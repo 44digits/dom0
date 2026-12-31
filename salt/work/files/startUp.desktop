@@ -1,0 +1,8 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Terminal=false
+Exec=/usr/local/bin/startUp
+Name=Start Work Apps
+Comment=Start Claude Desktop, WorkFlowy and Workflowy MCP
+Icon=system-run

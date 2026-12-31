@@ -15,7 +15,7 @@
             'maxmem': 8000,
             'vcpus': 4,
             'private_size': 16106127360,
-            'menu': ['nemo.desktop'],
+            'menu': ['xfce4-terminal.desktop', 'thunderbird.desktop'],
             'utils': ['appendPDF', 'doublePDF', 'img2pdf'],
         },
         'fin': {
@@ -25,7 +25,7 @@
             'maxmem': 1500,
             'vcpus': 1,
             'private_size': 5368709120,
-            'menu': ['nemo.desktop'],
+            'menu': ['xfce4-terminal.desktop', 'gnucash.desktop'],
             'utils': ['appendPDF', 'doublePDF', 'img2pdf', 'mntv',
                       'setCardinfo', 'getCardinfo', 'randomChars.py'],
             'pass_store': '/home/user/vault/password-store',
@@ -39,7 +39,8 @@
             'vcpus': 1,
             'private_size': 0,
             'gpg_autoaccept': 10800,
-            'menu': ['nemo.desktop'],
+            'menu': ['xfce4-terminal.desktop',
+                     'com.github.paolostivanin.OTPClient.desktop'],
             'utils': ['appendPDF', 'doublePDF', 'img2pdf'],
         },
     },
@@ -80,7 +81,7 @@
   in the gocryptfs vault, so it is only there while the vault is open.
   vim_viminfo: False stops vim saving copied and deleted text, searches and
   commands in ~/.viminfo, where text from encrypted files would be readable.
-  menu: .desktop files added to the qube's app menu, next to the ones already
-  there.
+  menu: the qube's whole app menu, as .desktop files. nemo is added when it is in
+  packages (see macros/menu.jinja). Thunderbird is in the base template.
   utils: scripts from salt/files/bin to install in the AppVM.
 #}

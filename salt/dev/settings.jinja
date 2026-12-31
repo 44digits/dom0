@@ -16,7 +16,8 @@
     'updates_proxy': 'http://127.0.0.1:8082',
     'uv_version': '',
     'user': 'user',
-    'menu': ['com.anthropic.Claude.desktop', 'nemo.desktop'],
+    'menu': ['xfce4-terminal.desktop', 'com.anthropic.Claude.desktop',
+             'firefox-esr.desktop'],
     'packages': [
         'awscli',
         'ca-certificates',
@@ -41,8 +42,9 @@
   and pip are left out: Python projects use uv or venv, with prebuilt wheels.
   If a package has to be compiled, add build-essential and python3-dev.
   uv_version: '' installs the latest release; set e.g. '0.9.5' to pin one.
-  menu: .desktop files added to the qube's app menu, next to the ones already
-  there (list them with: qvm-appmenus --get-available debian-13-xfce-dev).
+  menu: the qube's whole app menu, as .desktop files. nemo is added when it is in
+  packages (see macros/menu.jinja). List a template's entries in
+  dom0 with: qvm-appmenus --get-available debian-13-xfce-dev
   netvm: gives dev network access. Set '' for no network.
   memory and maxmem are in MB. private_size is in bytes (20 GiB); it only
   ever grows.

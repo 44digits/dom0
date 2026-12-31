@@ -14,8 +14,13 @@
     'vcpus': 2,
     'qrexec_timeout': 200,
     'private_size': 21474836480,
+    'menu': ['xfce4-terminal.desktop', 'org.mozilla.firefox.desktop'],
     'packages': ['rclone', 'fuse3', 'openssh-server', 'rsync', 'nemo', 'git'],
     'mount_dirs': ['backblaze', 's3', 'md127'],
     'home': '/home/user',
     'user': 'user',
 } %}
+{#
+  menu: the qube's whole app menu, as .desktop files. nemo is added because it is
+  in packages (see macros/menu.jinja).
+#}

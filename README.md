@@ -204,8 +204,8 @@ sudo qubes-vm-update --targets=fedora-43-xfce-backup
 
 Template `debian-13-xfce-dev`, AppVM `dev`. The packages are listed in
 `salt/dev/settings.jinja`. The AppVM gets the shared `userconfig` setup, and keeps
-`/var/lib/docker` across reboots. Claude Desktop and nemo are added to the qube's
-app menu.
+`/var/lib/docker` across reboots. The [app menu](#app-menus) has
+terminal, Claude Desktop, Firefox and nemo.
 
 **Create**
 
@@ -300,8 +300,10 @@ Run `next-role` in a disposable to open the next-role web app in Firefox. It
 connects to port 8000 of the qube named in dom0's policy, so dom0 needs a
 `qubes.ConnectTCP +8000` rule for `@default` with that qube as the target.
 
-To print from a disposable, run `printerConnect` in a terminal in it first. It
-connects to the `printer` qube until the disposable is closed. The list of VM
+To print from a disposable, first open Connect Printer from the menu of that
+disposable (`disp1234`), or run `printerConnect` in a terminal in it. Opened from the
+`fedora-disp` menu, it starts a new disposable instead, which does not help the one
+you have open. It connects to the `printer` qube until the disposable is closed. The list of VM
 utilities is `utils` in `salt/disp/settings.jinja`.
 
 Each new browsing disposable downloads the extensions from addons.mozilla.org,
@@ -393,17 +395,25 @@ sudo qubesctl --skip-dom0 --targets=ansible-ctl state.apply
 sudo qubes-vm-update --targets=debian-13-xfce-ansible
 ```
 
+### App menus
+
+In `backup`, `dev`, `trusted` and `work`, `menu` in `settings.jinja` is the qube's whole
+app menu: applying the formula in dom0 replaces what is there, also entries added in the
+qube's Settings. nemo is added by itself when the template installs it
+(`salt/macros/menu.jinja`), and Qubes always adds the qube's Settings.
+
 ### trusted
 
 Template `debian-13-xfce-trusted`, AppVMs `email`, `fin` and `gpg`. The packages
 are listed in `salt/trusted/settings.jinja`. All three qubes get the shared
-`userconfig` setup, nemo in the app menu, and these utilities in `/usr/local/bin`:
+`userconfig` setup, this [app menu](#app-menus) and these utilities in
+`/usr/local/bin`:
 
-| Qube | Network | Utilities |
-| --- | --- | --- |
-| `email` | sys-firewall | `appendPDF`, `doublePDF`, `img2pdf` |
-| `fin` | none | `appendPDF`, `doublePDF`, `img2pdf`, `mntv`, `setCardinfo`, `getCardinfo`, `randomChars.py` |
-| `gpg` | none | `appendPDF`, `doublePDF`, `img2pdf` |
+| Qube | Network | App menu | Utilities |
+| --- | --- | --- | --- |
+| `email` | sys-firewall | terminal, Thunderbird, nemo | `appendPDF`, `doublePDF`, `img2pdf` |
+| `fin` | none | terminal, GnuCash, nemo | `appendPDF`, `doublePDF`, `img2pdf`, `mntv`, `setCardinfo`, `getCardinfo`, `randomChars.py` |
+| `gpg` | none | terminal, OTPClient, nemo | `appendPDF`, `doublePDF`, `img2pdf` |
 
 Change any of this in `salt/trusted/settings.jinja`.
 
@@ -483,8 +493,8 @@ Template `debian-13-xfce-work`, AppVM `work`. The AppVM gets the git prompt and
 the VM utilities `appendPDF`, `doublePDF`, `img2pdf` and `printerConnect` in
 `/usr/local/bin`; the list is `utils` in `salt/work/settings.jinja`.
 `startUp`, also there, starts Claude Desktop, WorkFlowy and Workflowy MCP.
-Claude Desktop, WorkFlowy and nemo are added to the qube's app menu (`menu` in the
-same file); entries already in the menu are kept.
+The [app menu](#app-menus) has Start Work Apps (`startUp`), terminal, Firefox, Claude
+Desktop, Connect Printer (`printerConnect`) and nemo.
 
 **Create**
 

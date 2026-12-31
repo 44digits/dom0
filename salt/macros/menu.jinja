@@ -1,0 +1,10 @@
+{#
+  menu_items(menu, packages): a qube's whole app menu, for the menu-items feature
+  in a create.sls: the .desktop files in menu, plus nemo when the template
+  installs it, so no formula has to list nemo itself. The Qubes menu always adds
+  the qube's Settings.
+#}
+{% macro menu_items(menu, packages) -%}
+{%- set nemo = ['nemo.desktop'] if 'nemo' in packages and 'nemo.desktop' not in menu else [] -%}
+{{ (menu + nemo) | join(' ') }}
+{%- endmacro %}
