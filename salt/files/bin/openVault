@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# mntv
+# openVault
 #
 # mount the vault and wait. Then make its files private, offer to delete its
 # trash, and unmount it. GnuCash keeps its data outside the vault, in ~/gnuCash:

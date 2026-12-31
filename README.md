@@ -490,7 +490,7 @@ are listed in `salt/trusted/settings.jinja`. All four qubes get the shared
 | --- | --- | --- | --- |
 | `email` | sys-firewall | terminal, Thunderbird, nemo | `appendPDF`, `doublePDF`, `img2pdf` |
 | `files` | none | terminal, nemo | `appendPDF`, `doublePDF`, `img2pdf` |
-| `fin` | none | terminal, GnuCash, nemo | `appendPDF`, `doublePDF`, `img2pdf`, `mntv`, `setCardinfo`, `getCardinfo`, `randomChars.py` |
+| `fin` | none | terminal, GnuCash, nemo | `appendPDF`, `doublePDF`, `img2pdf`, `openVault`, `setCardinfo`, `getCardinfo`, `randomChars.py` |
 | `gpg` | none | terminal, OTPClient, nemo | `appendPDF`, `doublePDF`, `img2pdf` |
 
 Change any of this in `salt/trusted/settings.jinja`.
@@ -498,14 +498,14 @@ Change any of this in `salt/trusted/settings.jinja`.
 #### pass in fin
 
 `fin` keeps its `pass` store in the gocryptfs vault, in `~/vault/password-store`
-(`pass_store`). Open the vault with `mntv` before using `pass`, `pass init` above all: with the
+(`pass_store`). Open the vault with `openVault` before using `pass`, `pass init` above all: with the
 vault closed, `pass init` puts the store in the plain folder, and the vault then does
 not open until that is removed. Open a new terminal after applying the state, so the
 setting is loaded.
 
 Vim does not use `~/.viminfo` in `fin` (`vim_viminfo`), because it would save text
 copied from encrypted files there. The formula does not delete an existing
-`~/.viminfo`, but `mntv` deletes it every time it exits.
+`~/.viminfo`, but `openVault` deletes it every time it exits.
 
 #### Split GPG
 

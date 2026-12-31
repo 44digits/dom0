@@ -60,7 +60,7 @@ trusted-pass-store:
 {% if not vm.get('vim_viminfo', True) %}
 # A plugin file, because ~/.vimrc is shared with other qubes. Vim loads it before
 # it reads ~/.viminfo. An existing ~/.viminfo is left alone here:
-# mntv deletes it when it exits.
+# openVault deletes it when it exits.
 /home/user/.vim/plugin/no-viminfo.vim:
   file.managed:
     - contents: |

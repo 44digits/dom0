@@ -4,11 +4,11 @@
 #
 # store a card number, expiry date and CVV in a file's Subject metadata, as
 # "<number> <expiry> <cvv>". Anyone with the file can read them, so keep it in
-# the vault (see mntv). No <file>_original copy is kept.
+# the vault (see openVault). No <file>_original copy is kept.
 #
 # Usage: setCardinfo file
 #
-# Date: 2026.12.30
+# Date: 2026.12.31
 #
 
 declare -r VAULT="$HOME/vault"
