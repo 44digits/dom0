@@ -505,7 +505,7 @@ setting is loaded.
 
 Vim does not use `~/.viminfo` in `fin` (`vim_viminfo`), because it would save text
 copied from encrypted files there. The formula does not delete an existing
-`~/.viminfo`: do that by hand.
+`~/.viminfo`, but `mntv` deletes it every time it exits.
 
 #### Split GPG
 

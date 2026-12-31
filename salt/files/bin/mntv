@@ -6,14 +6,24 @@
 # trash, and unmount it. GnuCash keeps its data outside the vault, in ~/gnuCash:
 # its database is left alone, but its old logs can be deleted at the end.
 #
-# Date: 2026.12.30
+# On any exit, delete vim's .viminfo: it keeps text yanked or deleted from vault
+# files, unencrypted, outside the vault.
+#
+# Date: 2026.12.31
 #
 
 declare -r VAULT="/home/user/vault"
 declare -r GNUCASH="/home/user/gnuCash"
+declare -r VIMINFO="/home/user/.viminfo"
 declare -a TRASH
 declare -a LOGS
 declare X
+
+# also runs when the terminal window is closed or Ctrl-C is pressed
+delete_viminfo() {
+    rm -f -- "$VIMINFO" || echo "WARNING: $VIMINFO not deleted"
+}
+trap delete_viminfo EXIT
 
 echo "Mounting vault"
 if ! gocryptfs /home/user/.vault/ "$VAULT"; then
