@@ -402,7 +402,7 @@ are listed in `salt/trusted/settings.jinja`. All three qubes get the shared
 | Qube | Network | Utilities |
 | --- | --- | --- |
 | `email` | sys-firewall | `appendPDF`, `doublePDF`, `img2pdf` |
-| `fin` | none | `appendPDF`, `doublePDF`, `img2pdf`, `setCardinfo`, `getCardinfo`, `randomChars.py` |
+| `fin` | none | `appendPDF`, `doublePDF`, `img2pdf`, `mntv`, `setCardinfo`, `getCardinfo`, `randomChars.py` |
 | `gpg` | none | `appendPDF`, `doublePDF`, `img2pdf` |
 
 Change any of this in `salt/trusted/settings.jinja`.
@@ -410,7 +410,7 @@ Change any of this in `salt/trusted/settings.jinja`.
 #### pass in fin
 
 `fin` keeps its `pass` store in the gocryptfs vault, in `~/vault/password-store`
-(`pass_store`). Open the vault before using `pass`, `pass init` above all: with the
+(`pass_store`). Open the vault with `mntv` before using `pass`, `pass init` above all: with the
 vault closed, `pass init` puts the store in the plain folder, and the vault then does
 not open until that is removed. Open a new terminal after applying the state, so the
 setting is loaded.
