@@ -27,7 +27,9 @@
             'private_size': 0,
             'menu': ['nemo.desktop'],
             'utils': ['appendPDF', 'doublePDF', 'img2pdf', 'setCardinfo',
-                      'showCard', 'randomChars.py'],
+                      'getCardinfo', 'randomChars.py'],
+            'pass_store': '/home/user/vault/password-store',
+            'vim_viminfo': False,
         },
         'gpg': {
             'label': 'purple',
@@ -74,6 +76,10 @@
   grows; 0 leaves the volume at its current or default size.
   gpg_autoaccept: split GPG key qube: seconds a yes to a qube's request to use
   the keys lasts (10800 is 3 hours; the Qubes default is 300).
+  pass_store: folder pass keeps its entries in, if not ~/.password-store. fin's is
+  in the gocryptfs vault, so it is only there while the vault is open.
+  vim_viminfo: False stops vim saving copied and deleted text, searches and
+  commands in ~/.viminfo, where text from encrypted files would be readable.
   menu: .desktop files added to the qube's app menu, next to the ones already
   there.
   utils: scripts from salt/files/bin to install in the AppVM.

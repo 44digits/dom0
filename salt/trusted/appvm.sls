@@ -7,6 +7,8 @@
 # salt/files/bin into /usr/local/bin, which is persistent in an AppVM.
 # The packages they use are in the template.
 #
+# For fin it also sets the pass store's folder and stops vim using ~/.viminfo.
+#
 # Split GPG (https://www.qubes-os.org/doc/split-gpg/): the gpg qube keeps the
 # private keys, and other qubes use them through qubes-gpg-client-wrapper.
 # Keys are not handled here: create or import them in the gpg qube by hand. The
@@ -38,4 +40,35 @@ trusted-gpg-autoaccept-{{ profile }}:
     - content: export QUBES_GPG_AUTOACCEPT={{ vm.gpg_autoaccept }}
     - {{ check }}: test -e /home/user/.bash_profile
 {% endfor %}
+{% endif %}
+
+{% if vm.pass_store is defined %}
+# The folder is not created here: with the vault closed it would end up outside
+# the vault, and gocryptfs does not open a vault on a folder that is not empty.
+trusted-pass-store:
+  file.blockreplace:
+    - name: /home/user/.bashrc
+    - marker_start: '# >>> pass (managed by salt: trusted) >>>'
+    - marker_end: '# <<< pass (managed by salt: trusted) <<<'
+    - append_if_not_found: True
+    - backup: False
+    - content: export PASSWORD_STORE_DIR={{ vm.pass_store }}
+    - require:
+      - file: userconfig-bashrc
+{% endif %}
+
+{% if not vm.get('vim_viminfo', True) %}
+# A plugin file, because ~/.vimrc is shared with other qubes. Vim loads it before
+# it reads ~/.viminfo. An existing ~/.viminfo is left alone: delete it by hand.
+/home/user/.vim/plugin/no-viminfo.vim:
+  file.managed:
+    - contents: |
+        " Managed by salt (trusted): keep text from encrypted files out of ~/.viminfo
+        set viminfo=
+    - user: user
+    - group: user
+    - mode: '0644'
+    - makedirs: True
+    - require:
+      - file: /home/user/.vim/autoload/plug.vim
 {% endif %}

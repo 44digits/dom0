@@ -1,12 +1,12 @@
 #!/bin/bash
 #
-# showCard
+# getCardinfo
 #
 # print the card number, expiry date and CVV that setCardinfo stored in a
 # file's Subject metadata. They stay in the terminal's scrollback until you
 # close the window.
 #
-# Usage: showCard file
+# Usage: getCardinfo file
 #
 # Date: 2026.12.30
 #
@@ -16,7 +16,7 @@ declare FILEPATH
 declare SUBJECT
 
 if [[ $# -ne 1 || ! -f "$1" ]]; then
-    echo "Usage: showCard file" >&2
+    echo "Usage: getCardinfo file" >&2
     exit 1
 fi
 

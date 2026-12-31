@@ -4,7 +4,7 @@
 #
 # store a card number, expiry date and CVV in a file's Subject metadata, as
 # "<number> <expiry> <cvv>". Anyone with the file can read them, so keep it in
-# the vault (see mntv). exiftool keeps the unchanged file as <file>_original.
+# the vault (see mntv). No <file>_original copy is kept.
 #
 # Usage: setCardinfo file
 #
@@ -62,4 +62,5 @@ ask CVV "CVV" '^[0-9]{3,4}$' "Enter 3 or 4 digits"
 
 echo "Updating: $FILEPATH (card ending ${CARDNUMBER: -4})"
 # passed on stdin so the details don't show in the process list
-echo "-Subject=$CARDNUMBER $EXPDATE $CVV" | exiftool -@ - "$FILEPATH"
+echo "-Subject=$CARDNUMBER $EXPDATE $CVV" \
+    | exiftool -overwrite_original -@ - "$FILEPATH"
