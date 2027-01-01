@@ -5,8 +5,8 @@
 # dev.template — runs in the template (debian-13-xfce-dev).
 #
 # Installs the development packages (dev.packages), Docker, GitHub CLI, Claude
-# Desktop and uv, nemo's Copy/Move to VM actions, and Firefox with its
-# defaults and extensions.
+# Desktop, the Claude Code CLI and uv, nemo's Copy/Move to VM actions, and
+# Firefox with its defaults and extensions.
 
 include:
   - firefox
@@ -90,6 +90,33 @@ claude-desktop:
     - refresh: True
     - require:
       - file: /etc/apt/sources.list.d/claude-desktop.list
+
+# Claude Code, the claude command, from the stable channel of Anthropic's apt
+# repository (about a week behind the latest release); it updates with the
+# template. It is signed with the same key as Claude Desktop. Setup steps:
+# https://code.claude.com/docs/en/setup#install-with-linux-package-managers
+/etc/apt/keyrings/claude-code.asc:
+  file.managed:
+    - source: salt://work/files/claude-desktop-archive-keyring.asc
+    - user: root
+    - group: root
+    - mode: '0644'
+    - makedirs: True
+
+/etc/apt/sources.list.d/claude-code.list:
+  file.managed:
+    - contents: deb [arch=amd64 signed-by=/etc/apt/keyrings/claude-code.asc] https://downloads.claude.ai/claude-code/apt/stable stable main
+    - user: root
+    - group: root
+    - mode: '0644'
+    - require:
+      - file: /etc/apt/keyrings/claude-code.asc
+
+claude-code:
+  pkg.installed:
+    - refresh: True
+    - require:
+      - file: /etc/apt/sources.list.d/claude-code.list
 
 # uv is not packaged in Debian 13: fetch the release binary through the Qubes
 # updates proxy, check it against the published sha256 and put it in /opt/uv.

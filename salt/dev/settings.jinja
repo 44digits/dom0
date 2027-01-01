@@ -37,8 +37,8 @@
 } %}
 {#
   packages: taking a package out of this list does not uninstall it from an
-  existing template. gh and claude-desktop are not listed: they come from
-  their own apt repositories (see dev/template.sls). Compilers, -dev headers
+  existing template. gh, claude-desktop and claude-code are not listed: they come
+  from their own apt repositories (see dev/template.sls). Compilers, -dev headers
   and pip are left out: Python projects use uv or venv, with prebuilt wheels.
   If a package has to be compiled, add build-essential and python3-dev.
   uv_version: '' installs the latest release; set e.g. '0.9.5' to pin one.

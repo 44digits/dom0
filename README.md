@@ -29,7 +29,7 @@ work from PATH or through a symlink.
 | `localhub` | dom0, debian-13-xfce-ansible, ansible-ctl (`localhub.top`) | Creates the ansible-ctl qube for the localhub Ansible project: template packages, firewall, SSH key, Vault password, `~/bin/firstRun` setup script |
 | `gis` | dom0, debian-13-xfce-gis, gis-desktop, gis-server (`gis.top`) | Creates the GIS template (QGIS, GDAL, Docker, PostgreSQL/PostGIS, Python 3, uv, gvim, nemo) and two qubes: gis-server runs PostgreSQL with a `gis` PostGIS database, gis-desktop reaches it at `localhost:5432` over qrexec; both get the shared `userconfig` setup. Replaces `dom0/bin/qube_make_gis` |
 | `work` | dom0, debian-13-xfce-work, work, study (`work.top`) | Creates the work template (office, graphics, LaTeX and media tools; nemo actions; Claude Desktop from Anthropic's apt repo; a pinned WorkFlowy `.deb` and Workflowy MCP AppImage) and the work qube on it: green, 6 vCPUs, 6000 MB max memory, 40 GB private storage, network through sys-firewall. `study` is on the same template, with 10 GB |
-| `dev` | dom0, debian-13-xfce-dev, dev (`dev.top`) | Creates the dev template (Docker, git, GitHub CLI, AWS CLI, uv, chromium, gvim, sqlite3; nemo actions; Claude Desktop from Anthropic's apt repo) and the dev qube on it: yellow, 6 vCPUs, 12000 MB max memory, 20 GB private storage, network through sys-firewall. Docker images and volumes are kept across reboots |
+| `dev` | dom0, debian-13-xfce-dev, dev (`dev.top`) | Creates the dev template (Docker, git, GitHub CLI, AWS CLI, uv, chromium, gvim, sqlite3; nemo actions; Claude Desktop and the `claude` CLI from Anthropic's apt repos) and the dev qube on it: yellow, 6 vCPUs, 12000 MB max memory, 20 GB private storage, network through sys-firewall. Docker images and volumes are kept across reboots |
 | `trusted` | dom0, debian-13-xfce-trusted, email, files, fin, gpg (`trusted.top`) | Creates the trusted template, for sensitive qubes: gnucash, pass, otpclient, gocryptfs, split GPG, PDF tools, gvim and the nemo actions. Creates four qubes on it: `email` (blue, network through sys-firewall), `files` (blue, no network), `fin` and `gpg` (purple, no network), each with its own list of VM utilities |
 | `disp` | dom0, fedora-43-xfce-disp, fedora-disp (`disp.top`) | Creates the Fedora template and the disposable template `fedora-disp` used for browsing: red, 2 vCPUs, 4000 MB max memory, network through sys-firewall. Firefox comes from `firefox`; `browserLaunch` is added with an app menu entry, and can start Firefox without extensions for banking. Also gets `next-role` and `printerConnect` |
 | `firefox` | Templates (via `comms`, `dev`, `disp`, `media`, `vpn`, `work`) | Not a qube: Firefox defaults (privacy, no telemetry or AI features except translation, blank home page and tabs, Google search) and the uBlock Origin, Privacy Badger and Print Edit WE extensions. Makes Firefox the default browser in Debian templates. Works in Debian and Fedora |
@@ -276,7 +276,7 @@ By hand: copy what you need from `dev-old` with `qvm-copy`; it arrives in
 `~/QubesIncoming/dev-old` in `dev`. Put this repo back at `/home/user/dev/dom0`:
 `sync-from-dev` and `sync-to-dev` use that path in the qube named `dev`. Hidden
 files such as `~/.ssh`, `~/.gitconfig` and `~/.claude` have to be copied too. Then
-sign in with `gh auth login`. Keep `dev-old` until everything is across.
+sign in with `gh auth login`, and run `claude` once to sign in to the Claude CLI. Keep `dev-old` until everything is across.
 
 **Update**
 
@@ -287,7 +287,7 @@ sudo qubesctl --skip-dom0 --targets=dev state.apply
 sudo qubes-vm-update --targets=debian-13-xfce-dev
 ```
 
-GitHub CLI and Claude Desktop upgrade with the template. uv does not: to upgrade
+GitHub CLI, Claude Desktop and the Claude CLI upgrade with the template. uv does not: to upgrade
 it, run `sudo rm -rf /opt/uv` in the template and apply the template again.
 
 ### disp
