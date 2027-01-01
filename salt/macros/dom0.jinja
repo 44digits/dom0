@@ -21,6 +21,8 @@
       virt_mode             such as 'hvm'
       provides_network      True for a net qube
       template_for_dispvms  True for a disposable template
+      default_dispvm        disposable template this qube opens things in; it has
+                            to exist already
 #}
 {% from 'macros/menu.jinja' import menu_items %}
 
@@ -80,6 +82,9 @@
 {%- endif %}
 {%- if vm.get('template_for_dispvms') %}
       - template_for_dispvms: True
+{%- endif %}
+{%- if vm.default_dispvm is defined %}
+      - default_dispvm: '{{ vm.default_dispvm }}'
 {%- endif %}
 {%- if vm.get('services') %}
     - service:

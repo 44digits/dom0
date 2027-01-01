@@ -495,6 +495,22 @@ are listed in `salt/trusted/settings.jinja`. All four qubes get the shared
 
 Change any of this in `salt/trusted/settings.jinja`.
 
+#### Links in email
+
+A web link clicked in `email` opens in Firefox in a new `fedora-disp` disposable, not
+in `email` (`links_in_disposable` and `default_dispvm`). Attachments are not
+affected. `fedora-disp` has to exist first: apply [disp](#disp) before `trusted`, or
+both together.
+
+To test it, run this in `email`:
+
+```bash
+xdg-open https://example.com
+```
+
+If Thunderbird still opens a link in `email`, look for a saved choice for `https` in
+its settings, under General, Files & Attachments.
+
 #### pass in fin
 
 `fin` keeps its `pass` store in the gocryptfs vault, in `~/vault/password-store`

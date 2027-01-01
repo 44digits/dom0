@@ -7,6 +7,7 @@
 # salt/files/bin into /usr/local/bin, which is persistent in an AppVM.
 # The packages they use are in the template.
 #
+# For email it also opens web links in a disposable.
 # For fin it also sets the pass store's folder and stops vim using ~/.viminfo.
 #
 # Split GPG (https://www.qubes-os.org/doc/split-gpg/): the gpg qube keeps the
@@ -25,6 +26,29 @@ include:
     - group: root
     - mode: '0755'
 {% endfor %}
+
+{% if vm.get('links_in_disposable') %}
+# Only http and https: HTML files and other attachments keep their program.
+# xdg-mime changes these two lines of ~/.config/mimeapps.list and leaves the rest.
+# Without ~/.config it loses the first of them, so the folder has to exist.
+trusted-config-folder:
+  file.directory:
+    - name: /home/user/.config
+    - user: user
+    - group: user
+
+trusted-links-in-disposable:
+  cmd.run:
+    - name: >-
+        xdg-mime default qvm-open-in-dvm.desktop
+        x-scheme-handler/http x-scheme-handler/https
+    - runas: user
+    - unless: >-
+        grep -qx 'x-scheme-handler/http=qvm-open-in-dvm.desktop' /home/user/.config/mimeapps.list &&
+        grep -qx 'x-scheme-handler/https=qvm-open-in-dvm.desktop' /home/user/.config/mimeapps.list
+    - require:
+      - file: trusted-config-folder
+{% endif %}
 
 {% if vm.gpg_autoaccept is defined %}
 # The split GPG service runs in a login shell, which reads ~/.bash_profile if
